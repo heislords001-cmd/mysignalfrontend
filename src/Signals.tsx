@@ -43,13 +43,8 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
         {list.length === 0 && <div className="card"><span className="mu">{empty[tab]}</span></div>}
         {list.map((s) => <SignalCard key={s.id} s={s} />)}
       </div>
-      <div className="card"><h3>Live results, last 30 days</h3>
-        {done.length === 0 ? <p className="mu">No finished signals yet.</p> : <>
-          <div className="stats"><div className="stat"><span className="mu">Finished</span><b>{done.length}</b></div>
-            <div className="stat"><span className="mu">Wins</span><b>{Math.round((wins / done.length) * 100)}%</b></div>
-            <div className="stat"><span className="mu">Average</span><b className={avgR >= 0 ? 'ok' : 'neg'}>{avgR >= 0 ? '+' : ''}{avgR.toFixed(2)}R</b></div></div>
-          <p className="mu">R is your risk on a trade: -1R is a full stop-loss, +1.5R is TP1. Measured on these signals, before your broker's spread.</p></>}
-      </div>
+      {/* Live results card removed: it averaged untested signals and did not match the backtests. Publish a summary only once approved signals have a verified record. */}
+      <div className="card"><p className="mu" style={{ margin: 0 }}>No published results yet. Untested signals are shown for transparency, and a track record will appear here once a strategy passes the test.</p></div>
       <div className="card"><div className="row"><h3 style={{ margin: 0 }}>How signals are picked</h3><button className="btn sm" onClick={() => setInfo(!info)}>{info ? 'Hide' : 'Show'}</button></div>
         {info && <>
           <p className="mu">The bot checks every candle close, Monday to Friday, on three timeframes: M5, M15 and H1. Each one has a bigger trend above it (H1, H4 and D1) that must agree.</p>

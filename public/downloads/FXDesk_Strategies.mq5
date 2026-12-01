@@ -12,14 +12,16 @@
 input ENUM_TIMEFRAMES InpEntryTF      = PERIOD_M5;   // entry timeframe: M5, M15 or H1
 input bool   InpUseStrategies         = true;        // scanner strategies can start a cluster
 input bool   InpTrendPullback         = true;        // trend pullback (passed the scanner's test)
-input bool   InpStructure             = false;       // structure retest (not yet passing the test)
-input bool   InpEmaCross              = false;       // EMA 9/21 cross (not yet passing the test)
-input bool   InpFvg                   = false;       // fair value gap (not yet passing the test)
-input bool   InpMicroEntries          = true;        // the EA's own check on every tick, in trend direction
+input bool   InpStructure             = true;        // structure retest (not yet passing the test: demo only)
+input bool   InpEmaCross              = true;        // EMA 9/21 cross (not yet passing the test: demo only)
+input bool   InpFvg                   = true;        // fair value gap (not yet passing the test: demo only)
+input bool   InpMicroEntries          = true;        // the EA's own tick-by-tick check, in trend direction
 input int    InpMaxSpreadPoints       = 30;          // no new positions when the spread is wider
 input int    InpClusterMax            = 10;          // most positions in one cluster
 input int    InpOpenGapSec            = 2;           // seconds between two new positions
 input double InpTargetMoney           = 0.20;        // close each position at this profit (account currency)
+input bool   InpEarlyExit              = false;       // close a winning trade early when the higher timeframe turns against it
+input double InpEarlyMinProfit         = 0.10;        // ...but only once it is at least this much in profit (account currency)
 input double InpBasketStopPct         = 10.0;        // close the whole cluster if it loses this % of balance
 input double InpDailyCapPct           = 20.0;        // no new clusters after losing this % of the day's balance
 input double InpBaseLot               = 0.01;        // lot per position at the starting size
@@ -347,11 +349,34 @@ void ReportClosed()
 }
 
 //--- every tick: manage the cluster (targets, basket stop, trend flip), then grow it if allowed
+int g_trend = 0;   // higher-timeframe trend, refreshed once per candle
+
+// Closes a winning position early when the higher timeframe has turned against it.
+// Losing positions are left alone: they run to their stop-loss.
+void ManageEarlyExit()
+{
+   if(!InpEarlyExit) return;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong tk=PositionGetTicket(i);
+      if(!PositionSelectByTicket(tk)) continue;
+      if(PositionGetString(POSITION_SYMBOL)!=_Symbol || PositionGetInteger(POSITION_MAGIC)!=(long)InpMagic) continue;
+      double profit=PositionGetDouble(POSITION_PROFIT);
+      if(profit < InpEarlyMinProfit) continue;
+      long type=PositionGetInteger(POSITION_TYPE);
+      bool against = (type==POSITION_TYPE_BUY && g_trend==-1) || (type==POSITION_TYPE_SELL && g_trend==1);
+      if(!against) continue;
+      if(trade.PositionClose(tk)) Print("Early close: profit ", DoubleToString(profit,2), " taken as the trend turned");
+      else Print("Early close failed: ", trade.ResultRetcodeDescription());
+   }
+}
+
 void OnTick()
 {
+   ManageEarlyExit();
    ManageCluster();
    TryGrowCluster();
    datetime t0=iTime(_Symbol,InpEntryTF,0);
-   if(t0!=lastBarTime) { lastBarTime=t0; ReportClosed(); }
+   if(t0!=lastBarTime) { lastBarTime=t0; g_trend=HtfTrend(); ReportClosed(); }
 }
 //+------------------------------------------------------------------+
