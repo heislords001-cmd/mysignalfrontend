@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import AccountSize from './AccountSize'
 import DailyPlan from './DailyPlan'
+import PropAccount from './PropAccount'
 import PropPanel from './PropPanel'
 import { todayLagos } from './daily'
 import type { DailyPlan as Plan } from './daily'
@@ -64,6 +65,7 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
   const online = !!bot?.heartbeat && Date.now() - new Date(bot.heartbeat).getTime() < 1200000
   return (
     <>
+      {admin && <PropAccount uid={uid} />}
       {account === null && <AccountSize uid={uid} current={null} onSaved={(n) => setAccount(n)} />}
       {account && !editing && (
         <div className="acct-chip">

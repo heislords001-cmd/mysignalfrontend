@@ -1,4 +1,4 @@
-import PropTab from './PropTab'
+import PropSignals from './PropSignals'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from './supabase'
@@ -234,7 +234,7 @@ for s in data["signals"]:
 
 export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, setPaymentsOn }: { profile: P; sub: Sub | null; botAccess: boolean; refresh: () => void; paymentsOn: boolean; setPaymentsOn: (v: boolean) => void }) {
   const admin = profile.role === 'admin'
-  const [tab, setTab] = useState<'plan' | 'pay' | 'bot' | 'set' | 'api' | 'prop'>('plan')
+  const [tab, setTab] = useState<'plan' | 'pay' | 'bot' | 'set' | 'api'>('plan')
   const [pays, setPays] = useState<Payment[]>([])
   const [acct, setAcct] = useState<BotAccount | null>(null)
   const [msg, setMsg] = useState('')
@@ -272,7 +272,7 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
     const j = (await res.json().catch(() => ({}))) as { payments_on?: boolean; note?: string; error?: string }
     if (res.ok) { setPaymentsOn(!!j.payments_on); setSwitchMsg(j.note ?? '') } else setSwitchMsg(j.error ?? 'Could not switch payments.')
   }
-  const tabs: ['plan' | 'pay' | 'bot' | 'set' | 'api' | 'prop', string][] = [['plan', 'Plan'], ...(profile.role === 'admin' ? [['prop', 'Prop firm'] as ['prop', string]] : []), ...(FREE ? [] : [['pay', 'Payments'] as ['pay', string]]), ['bot', 'Bot access'], ['api', 'Signals API'], ...(botAccess ? [['set', 'Settings'] as ['set' | 'api', string]] : [])]
+  const tabs: ['plan' | 'pay' | 'bot' | 'set' | 'api', string][] = [['plan', 'Plan'], ...(FREE ? [] : [['pay', 'Payments'] as ['pay', string]]), ['bot', 'Bot access'], ['api', 'Signals API'], ...(botAccess ? [['set', 'Settings'] as ['set' | 'api', string]] : [])]
   const online = !!acct?.updated_at && Date.now() - new Date(acct.updated_at).getTime() < 30000
   return (
     <>
@@ -281,7 +281,6 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
       <div className="seg">{tabs.map(([k, l]) => <button key={k} className={`btn sm ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
       {msg && <div className="card"><span className="mu">{msg}</span></div>}
       {tab === 'api' && <><ApiAccess /><ApiDocs /></>}
-      {tab === 'prop' && profile.role === 'admin' && <PropTab uid={profile.id} />}
 
       {tab === 'plan' && isAdmin && <div className="card"><b>Payments: {paymentsOn ? 'ON' : 'OFF'}</b><div className="mu" style={{ marginTop: 4 }}>Off: everyone who signs in has free access. On: plans apply. Turning it on keeps every existing account free.</div><button className="btn" style={{ marginTop: 8 }} onClick={flipPayments}>Turn payments {paymentsOn ? 'off' : 'on'}</button>{switchMsg && <div className="mu" style={{ marginTop: 6 }}>{switchMsg}</div>}</div>}
       {tab === 'plan' && FREE && <div className="card"><b>Free access for now</b><div className="mu">Payments are paused. Everyone who signs in has full access.</div></div>}
@@ -317,5 +316,5 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
 
 // Admin Settings: members card first, then the settings.
 function Settings({ uid, admin }: { uid: string; admin: boolean }) {
-  return <>{admin && <MembersCard />}<SettingsBody uid={uid} admin={admin} /></>
+  return <>{admin && <MembersCard />}{admin && <PropSignals uid={uid} />}<SettingsBody uid={uid} admin={admin} /></>
 }
