@@ -1,3 +1,6 @@
+import PropAccount from './PropAccount'
+import ChartReads from './ChartReads'
+import Collapse from './Collapse'
 import PropSignals from './PropSignals'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -316,5 +319,13 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
 
 // Admin Settings: members card first, then the settings.
 function Settings({ uid, admin }: { uid: string; admin: boolean }) {
-  return <>{admin && <MembersCard />}{admin && <PropSignals uid={uid} />}<SettingsBody uid={uid} admin={admin} /></>
+  return (
+    <>
+      {admin && <Collapse title="Members"><MembersCard /></Collapse>}
+      {admin && <Collapse title="Prop account"><PropAccount uid={uid} /></Collapse>}
+      {admin && <Collapse title="Prop signals"><PropSignals uid={uid} /></Collapse>}
+      {admin && <Collapse title="Chart reads"><ChartReads /></Collapse>}
+      <SettingsBody uid={uid} admin={admin} />
+    </>
+  )
 }

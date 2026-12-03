@@ -29,7 +29,7 @@ export const ago = (iso: string | null) => {
 export const usd = (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`
 export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-export const STRAT: Record<string, string> = { trend_pullback: 'Trend pullback', structure_retest: 'Structure retest', ema_cross_scalp: 'EMA cross scalp', fvg_retrace: 'Fair value gap' }
+export const STRAT: Record<string, string> = { trend_pullback: 'Trend pullback', structure_retest: 'Structure retest', ema_cross_scalp: 'EMA cross scalp', fvg_retrace: 'Fair value gap', confluence: 'Confluence', momentum_breakout: 'Momentum breakout' }
 const left = (iso: string) => {
   const m = Math.round((new Date(iso).getTime() - Date.now()) / 60000)
   return m <= 0 ? null : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`

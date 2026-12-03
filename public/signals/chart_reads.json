@@ -1,0 +1,16 @@
+{
+  "disclaimer": "Conditional chart analysis from a screenshot, not financial advice. Levels are read from the image and may be off.",
+  "reads": [
+    {
+      "pair": "OANDA:XAUUSD",
+      "status": "NO_TRADE",
+      "bias": "NEUTRAL",
+      "structure_notes": "Chart screenshot failed: chart-img down",
+      "poi_zone": "N/A",
+      "entry_trigger": "N/A",
+      "invalidation_sl": null,
+      "target_tp": null,
+      "updated_at": "2026-12-03T20:42:00.829907+00:00"
+    }
+  ]
+}
