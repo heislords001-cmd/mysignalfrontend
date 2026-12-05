@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { todayLagos } from './daily'
 
-type Prop = { currency: string; balance: number; target_pct: number; max_dd_pct: number; daily_dd_pct: number; risk_pct: number; phase: number }
-const DEFAULT: Prop = { currency: 'NGN', balance: 1500000, target_pct: 10, max_dd_pct: 5, daily_dd_pct: 5, risk_pct: 0.5, phase: 1 }
+type Prop = { currency: string; balance: number; target_pct: number; max_dd_pct: number; daily_dd_pct: number; risk_pct: number; phase: number; per_dollar: number }
+const DEFAULT: Prop = { currency: 'NGN', balance: 1500000, target_pct: 10, max_dd_pct: 5, daily_dd_pct: 5, risk_pct: 0.5, phase: 1, per_dollar: 1500 }
 
 // Admin only. The prop account's rules, today's budget, and the risk per trade that keeps the account inside its limits.
 export default function PropPanel({ uid }: { uid: string }) {
@@ -28,7 +28,10 @@ export default function PropPanel({ uid }: { uid: string }) {
   }, [uid])
   const save = async () => {
     const { data: cur } = await supabase.from('user_settings').select('data').eq('user_id', uid).maybeSingle()
-    const { error } = await supabase.from('user_settings').upsert({ user_id: uid, data: { ...((cur?.data ?? {}) as object), prop: p } }, { onConflict: 'user_id' })
+    // save in the same shape the Settings prop card reads, so the two cards never overwrite each other
+    const prev = ((cur?.data ?? {}) as Record<string, any>).prop ?? {}
+    const merged = { ...prev, ...p, account: p.balance, ngn_per_gold_dollar_001: p.per_dollar }
+    const { error } = await supabase.from('user_settings').upsert({ user_id: uid, data: { ...((cur?.data ?? {}) as object), prop: merged } }, { onConflict: 'user_id' })
     setMsg(error ? `Not saved: ${error.message}` : 'Saved.')
   }
   const set = (k: keyof Prop, v: string) => setP({ ...p, [k]: k === 'currency' ? v : Number(v) })
@@ -51,10 +54,11 @@ export default function PropPanel({ uid }: { uid: string }) {
         <div className="stat-box"><div className="mu" style={{ fontSize: 11 }}>Risk per trade</div><div style={{ fontFamily: 'var(--mono)' }}>{f(risk)}</div></div>
       </div>
       <p className="mu" style={{ marginTop: 8 }}>Today so far: <b>{f(todayPnl)}</b>. Losing trades in a row before the daily limit: <b>{losersLeft}</b>.</p>
-      <p className="mu">Gold (XAUUSD): at 0.01 lots on a USD account, each $1 of price move costs $1. The widest stop that fits the risk per trade is <b>${risk.toFixed(2)}</b> of gold price.</p>
+      <p className="mu">Gold (XAUUSD): at 0.01 lots, each $1 of gold price move costs {f(p.per_dollar)}. The widest gold stop that fits the risk per trade is <b>${(risk / (p.per_dollar || 1)).toFixed(2)}</b> of gold price.</p>
       <div className="acct-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0,1fr))' }}>
         <label className="mu">Currency<input className="input" value={p.currency} onChange={(e) => set('currency', e.target.value)} /></label>
         <label className="mu">Balance<input className="input" type="number" value={p.balance} onChange={(e) => set('balance', e.target.value)} /></label>
+        <label className="mu">{p.currency} per $1 gold move (at 0.01 lots)<input className="input" type="number" value={p.per_dollar} onChange={(e) => set('per_dollar', e.target.value)} /></label>
         <label className="mu">Profit target %<input className="input" type="number" value={p.target_pct} onChange={(e) => set('target_pct', e.target.value)} /></label>
         <label className="mu">Max drawdown %<input className="input" type="number" value={p.max_dd_pct} onChange={(e) => set('max_dd_pct', e.target.value)} /></label>
         <label className="mu">Daily drawdown %<input className="input" type="number" value={p.daily_dd_pct} onChange={(e) => set('daily_dd_pct', e.target.value)} /></label>
