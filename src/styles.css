@@ -234,3 +234,26 @@ h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .collapse-chev { color: var(--mu); font-size: 18px; line-height: 1; }
 .collapse-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 .collapse-body > .card { margin: 0; }
+
+/* ---- colour ---- */
+:root { --ac: #8b7bff; --rs: #1d2344; --sf: #171c38; --ln: #2f3770; }
+body {
+  background:
+    radial-gradient(900px 520px at 0% -10%, rgba(124, 92, 255, 0.45), transparent 60%),
+    radial-gradient(800px 460px at 110% 8%, rgba(0, 200, 170, 0.30), transparent 55%),
+    radial-gradient(700px 500px at 50% 110%, rgba(255, 120, 80, 0.22), transparent 60%),
+    #0a0c1d !important;
+  background-attachment: fixed;
+}
+.card, .collapse {
+  background: linear-gradient(160deg, rgba(40, 46, 98, 0.9), rgba(22, 26, 56, 0.95)) !important;
+  border: 1px solid rgba(124, 92, 255, 0.35) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.card { border-top: 3px solid #8b7bff !important; }
+.news-card { border-top-color: #ffb347 !important; }
+.countdown { font-family: var(--mono); font-size: 26px; font-weight: 600; margin-top: 6px; color: #ffd27a; text-shadow: 0 0 18px rgba(255, 179, 71, 0.45); }
+h2 { background: linear-gradient(90deg, #ffffff, #b9b0ff 60%, #7ff5e0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.chip { background: rgba(139, 123, 255, 0.2); border: 1px solid rgba(139, 123, 255, 0.5); color: #d9d3ff; }
+.ok { color: #4ef2b5; }
+.neg { color: #ff7a8a; }

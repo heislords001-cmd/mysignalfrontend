@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react'
+import { supabase } from './supabase'
+
+type Ev = { title: string; currency: string; impact: 'High' | 'Medium'; time: string; forecast: string | null; previous: string | null }
+const BLACKOUT_MIN = 20   // no trades within 20 minutes of a high-impact USD release
+const WARN_MIN = 15       // alert the member this long before the release
+
+// Live economic calendar card. Refreshes on its own every minute and counts down to the next high-impact USD release.
+export default function NewsAlerts() {
+  const [events, setEvents] = useState<Ev[]>([])
+  const [now, setNow] = useState(Date.now())
+  const alerted = useRef<Set<string>>(new Set())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  useEffect(() => {
+    const load = async () => {
+      const { data } = await supabase.auth.getSession()
+      const res = await fetch('/api/news', { headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` } })
+      const j = (await res.json().catch(() => ({}))) as { events?: Ev[] }
+      setEvents(j.events ?? [])
+    }
+    load()
+    const t = setInterval(load, 60000)
+    return () => clearInterval(t)
+  }, [])
+
+  const next = events.find((e) => e.currency === 'USD' && e.impact === 'High' && new Date(e.time).getTime() > now - BLACKOUT_MIN * 60000)
+  useEffect(() => {
+    if (!next) return
+    const mins = (new Date(next.time).getTime() - now) / 60000
+    if (mins <= WARN_MIN && mins > -BLACKOUT_MIN && !alerted.current.has(next.time + next.title)) {
+      alerted.current.add(next.time + next.title)
+      if ('Notification' in window && Notification.permission === 'granted') new Notification(`${next.title} in ${Math.max(0, Math.round(mins))} min`, { body: 'High-impact USD news. No trades in the 20 minutes around it.' })
+    }
+  }, [now, next])
+
+  if (!next) return <div className="card"><h3>Economic calendar</h3><p className="mu" style={{ marginTop: 6 }}>No high-impact USD releases in the feed right now.</p></div>
+
+  const target = new Date(next.time).getTime()
+  const diff = target - now
+  const live = diff <= 0
+  const minsAbs = Math.abs(diff) / 60000
+  const inBlackout = minsAbs <= BLACKOUT_MIN
+  const fmt = (ms: number) => {
+    const s = Math.floor(Math.abs(ms) / 1000)
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
+    return `${h ? h + 'h ' : ''}${String(m).padStart(2, '0')}m ${String(sec).padStart(2, '0')}s`
+  }
+  const askPermission = () => { if ('Notification' in window) Notification.requestPermission() }
+  return (
+    <div className="card news-card">
+      <div className="row"><h3 style={{ margin: 0 }}>{next.title}</h3><span className="chip">USD · High</span></div>
+      <div className="countdown">{live ? `Released ${fmt(diff)} ago` : `Releases in ${fmt(diff)}`}</div>
+      <div className="mu">{new Date(next.time).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} Lagos time</div>
+      <div className="mu" style={{ marginTop: 6 }}>Forecast <b>{next.forecast ?? '-'}</b> · Previous <b>{next.previous ?? '-'}</b></div>
+      {inBlackout
+        ? <p className="neg" style={{ marginTop: 8 }}>No trades now. The 20-minute news window is open.</p>
+        : <p className="ok" style={{ marginTop: 8 }}>Clear of the news window for now.</p>}
+      {'Notification' in window && Notification.permission !== 'granted' && <button className="btn sm" style={{ marginTop: 8 }} onClick={askPermission}>Turn on alerts</button>}
+    </div>
+  )
+}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import AccountSize from './AccountSize'
 import DailyPlan from './DailyPlan'
-import PropPanel from './PropPanel'
+import NewsAlerts from './NewsAlerts'
 import { todayLagos } from './daily'
 import type { DailyPlan as Plan } from './daily'
 import { Icon, Locked, SignalCard, ago } from './ui'
@@ -64,6 +64,7 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
   const online = !!bot?.heartbeat && Date.now() - new Date(bot.heartbeat).getTime() < 1200000
   return (
     <>
+      <NewsAlerts />
       {account === null && <AccountSize uid={uid} current={null} onSaved={(n) => setAccount(n)} />}
       {account && !editing && (
         <div className="acct-chip">
@@ -72,7 +73,6 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
         </div>
       )}
       {editing && account && <AccountSize uid={uid} current={account} onSaved={(n) => { setAccount(n); setEditing(false) }} onClose={() => setEditing(false)} />}
-      {admin && <PropPanel uid={uid} />}
       {account && !todayOk && <DailyPlan uid={uid} account={account} onSaved={(p) => setPlan(p)} />}
       <div className="card">
         <div className="row">

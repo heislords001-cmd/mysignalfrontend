@@ -1,7 +1,5 @@
-import PropAccount from './PropAccount'
 import ChartReads from './ChartReads'
 import Collapse from './Collapse'
-import PropSignals from './PropSignals'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from './supabase'
@@ -322,8 +320,6 @@ function Settings({ uid, admin }: { uid: string; admin: boolean }) {
   return (
     <>
       {admin && <Collapse title="Members"><MembersCard /></Collapse>}
-      {admin && <Collapse title="Prop account"><PropAccount uid={uid} /></Collapse>}
-      {admin && <Collapse title="Prop signals"><PropSignals uid={uid} /></Collapse>}
       {admin && <Collapse title="Chart reads"><ChartReads /></Collapse>}
       <SettingsBody uid={uid} admin={admin} />
     </>
