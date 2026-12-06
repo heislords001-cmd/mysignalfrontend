@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 
 type Ev = { title: string; currency: string; impact: 'High' | 'Medium'; time: string; forecast: string | null; previous: string | null }
+type Feed = { events?: Ev[]; note?: string | null; ok?: boolean }
 const BLACKOUT_MIN = 20   // no trades within 20 minutes of a high-impact USD release
 const WARN_MIN = 15       // alert the member this long before the release
 
 // Live economic calendar card. Refreshes on its own every minute and counts down to the next high-impact USD release.
 export default function NewsAlerts() {
   const [events, setEvents] = useState<Ev[]>([])
+  const [feedNote, setFeedNote] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [now, setNow] = useState(Date.now())
   const alerted = useRef<Set<string>>(new Set())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
@@ -15,8 +18,10 @@ export default function NewsAlerts() {
     const load = async () => {
       const { data } = await supabase.auth.getSession()
       const res = await fetch('/api/news', { headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` } })
-      const j = (await res.json().catch(() => ({}))) as { events?: Ev[] }
+      const j = (await res.json().catch(() => ({}))) as Feed
       setEvents(j.events ?? [])
+      setFeedNote(j.note ?? (res.ok ? null : `The site could not load the calendar (${res.status}). Sign in again.`))
+      setLoaded(true)
     }
     load()
     const t = setInterval(load, 60000)
@@ -33,7 +38,26 @@ export default function NewsAlerts() {
     }
   }, [now, next])
 
-  if (!next) return <div className="card"><h3>Economic calendar</h3><p className="mu" style={{ marginTop: 6 }}>No high-impact USD releases in the feed right now.</p></div>
+  if (!next) {
+    const upcoming = events.filter((e) => new Date(e.time).getTime() > now).slice(0, 5)
+    return (
+      <div className="card news-card">
+        <h3>Economic calendar</h3>
+        {!loaded && <p className="mu" style={{ marginTop: 6 }}>Loading the calendar...</p>}
+        {loaded && upcoming.length === 0 && (
+          <p className="mu" style={{ marginTop: 6 }}>
+            No upcoming releases in the feed. The free feed covers the current week only, and the next week usually appears around Sunday.
+          </p>
+        )}
+        {upcoming.map((e, i) => (
+          <div key={i} className="mu" style={{ marginTop: 6 }}>
+            <b>{e.currency}</b> {e.title} · {new Date(e.time).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} · {e.impact}
+          </div>
+        ))}
+        {feedNote && <p className="neg" style={{ marginTop: 8 }}>{feedNote}</p>}
+      </div>
+    )
+  }
 
   const target = new Date(next.time).getTime()
   const diff = target - now
