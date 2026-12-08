@@ -1,12 +1,12 @@
 // Economic calendar, free. Reads a public weekly calendar feed (no key needed) and keeps the events that matter for our pairs.
 // The feed URL can be changed in Vercel with NEWS_FEED_URL, so a different free feed can be swapped in without a code change.
 
-export type NewsEvent = { title: string; currency: string; impact: 'High' | 'Medium'; time: string; forecast: string | null; previous: string | null }
+export type NewsEvent = { title: string; currency: string; impact: 'High' | 'Medium'; time: string; forecast: string | null; previous: string | null; actual: string | null }
 
 export const NEWS_FEED_DEFAULT = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
 const KEEP_IMPACT = new Set(['High', 'Medium'])
 
-// Turns raw feed rows into clean events: high and medium impact only, sorted by time, starting from one hour ago.
+// Turns raw feed rows into clean events: high and medium impact only, sorted by time, starting from two days ago, so recent releases and their actual figures show.
 export function normalizeNews(rows: unknown, nowMs = Date.now()): NewsEvent[] {
   if (!Array.isArray(rows)) return []
   const out: NewsEvent[] = []
@@ -14,7 +14,7 @@ export function normalizeNews(rows: unknown, nowMs = Date.now()): NewsEvent[] {
     const impact = String(r.impact ?? '')
     if (!KEEP_IMPACT.has(impact)) continue
     const t = Date.parse(String(r.date ?? ''))
-    if (!Number.isFinite(t) || t < nowMs - 60 * 60 * 1000) continue
+    if (!Number.isFinite(t) || t < nowMs - 48 * 60 * 60 * 1000) continue
     out.push({
       title: String(r.title ?? '').slice(0, 120),
       currency: String(r.country ?? '').slice(0, 5),
@@ -22,9 +22,10 @@ export function normalizeNews(rows: unknown, nowMs = Date.now()): NewsEvent[] {
       time: new Date(t).toISOString(),
       forecast: r.forecast ? String(r.forecast) : null,
       previous: r.previous ? String(r.previous) : null,
+      actual: r.actual ? String(r.actual) : null,
     })
   }
-  return out.sort((a, b) => a.time.localeCompare(b.time)).slice(0, 12)
+  return out.sort((a, b) => a.time.localeCompare(b.time)).slice(0, 60)
 }
 
 let cache: { at: number; events: NewsEvent[] } | null = null

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
+import NewsPlan from './NewsPlan'
 
 type Ev = { title: string; currency: string; impact: 'High' | 'Medium'; time: string; forecast: string | null; previous: string | null }
 type Feed = { events?: Ev[]; note?: string | null; ok?: boolean }
@@ -40,6 +41,7 @@ export default function NewsAlerts() {
 
   if (!next) {
     const upcoming = events.filter((e) => new Date(e.time).getTime() > now).slice(0, 5)
+    const recent = events.filter((e) => e.currency === 'USD' && e.impact === 'High' && new Date(e.time).getTime() <= now).slice(-3).reverse()
     return (
       <div className="card news-card">
         <h3>Economic calendar</h3>
@@ -51,9 +53,20 @@ export default function NewsAlerts() {
         )}
         {upcoming.map((e, i) => (
           <div key={i} className="mu" style={{ marginTop: 6 }}>
-            <b>{e.currency}</b> {e.title} · {new Date(e.time).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} · {e.impact}
+            <b>{e.currency}</b> {e.title} · {new Date(e.time).toLocaleString('en-US', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })} · {e.impact}
           </div>
         ))}
+        {recent.length > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <div className="mu" style={{ fontWeight: 600 }}>Recent USD releases (move gold)</div>
+            {recent.map((e, i) => (
+              <div key={i} className="mu" style={{ marginTop: 6 }}>
+                <b>{e.title}</b> · {new Date(e.time).toLocaleString('en-US', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}
+                <br />Actual <b>{(e as Ev & { actual?: string | null }).actual ?? 'not out yet'}</b> · Forecast <b>{e.forecast ?? '-'}</b> · Previous <b>{e.previous ?? '-'}</b>
+              </div>
+            ))}
+          </div>
+        )}
         {feedNote && <p className="neg" style={{ marginTop: 8 }}>{feedNote}</p>}
       </div>
     )
@@ -74,11 +87,12 @@ export default function NewsAlerts() {
     <div className="card news-card">
       <div className="row"><h3 style={{ margin: 0 }}>{next.title}</h3><span className="chip">USD · High</span></div>
       <div className="countdown">{live ? `Released ${fmt(diff)} ago` : `Releases in ${fmt(diff)}`}</div>
-      <div className="mu">{new Date(next.time).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} Lagos time</div>
+      <div className="mu">{new Date(next.time).toLocaleString('en-US', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })} Lagos time</div>
       <div className="mu" style={{ marginTop: 6 }}>Forecast <b>{next.forecast ?? '-'}</b> · Previous <b>{next.previous ?? '-'}</b></div>
       {inBlackout
         ? <p className="neg" style={{ marginTop: 8 }}>No trades now. The 20-minute news window is open.</p>
         : <p className="ok" style={{ marginTop: 8 }}>Clear of the news window for now.</p>}
+      <NewsPlan eventTitle={next.title} />
       {'Notification' in window && Notification.permission !== 'granted' && <button className="btn sm" style={{ marginTop: 8 }} onClick={askPermission}>Turn on alerts</button>}
     </div>
   )
