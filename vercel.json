@@ -42,6 +42,10 @@
     {
       "source": "/api/signals-key",
       "destination": "/api/system?op=signals-key"
+    },
+    {
+      "source": "/api/owner-command",
+      "destination": "/api/system?op=owner-command"
     }
   ]
 }

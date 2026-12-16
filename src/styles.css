@@ -300,3 +300,13 @@ h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 :root[data-theme="light"] .input { background: #ffffff; border: 1px solid #c7bfff; color: #1b1d33; }
 :root[data-theme="light"] .countdown { color: #b45309; text-shadow: none; }
 :root[data-theme="light"] .acct-opt { background: #ffffff; border-color: #c7bfff; color: #1b1d33; }
+
+/* Owner command box (admin only) */
+.owner-input{display:block;width:100%;margin:10px 0;padding:12px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;font-size:16px;line-height:1.45;resize:vertical;min-height:96px}
+.owner-input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.owner-examples{display:flex;gap:6px;flex-wrap:wrap}
+.owner-examples .btn{transition:transform 150ms cubic-bezier(0.23,1,0.32,1)}
+.owner-examples .btn:active{transform:scale(0.97)}
+.owner-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--ln)}
+.owner-row a{color:var(--tx);font-weight:500;text-decoration:none;overflow-wrap:anywhere}
+@media (prefers-reduced-motion: reduce){.owner-examples .btn{transition:none}}

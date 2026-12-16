@@ -1,5 +1,6 @@
 import LearnTab from './LearnTab'
 import ChartReads from './ChartReads'
+import OwnerCommand from './OwnerCommand'
 import Collapse from './Collapse'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -236,7 +237,7 @@ for s in data["signals"]:
 
 export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, setPaymentsOn }: { profile: P; sub: Sub | null; botAccess: boolean; refresh: () => void; paymentsOn: boolean; setPaymentsOn: (v: boolean) => void }) {
   const admin = profile.role === 'admin'
-  const [tab, setTab] = useState<'plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn'>('plan')
+  const [tab, setTab] = useState<'plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn' | 'ziggy'>('plan')
   const [pays, setPays] = useState<Payment[]>([])
   const [acct, setAcct] = useState<BotAccount | null>(null)
   const [msg, setMsg] = useState('')
@@ -274,7 +275,7 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
     const j = (await res.json().catch(() => ({}))) as { payments_on?: boolean; note?: string; error?: string }
     if (res.ok) { setPaymentsOn(!!j.payments_on); setSwitchMsg(j.note ?? '') } else setSwitchMsg(j.error ?? 'Could not switch payments.')
   }
-  const tabs: ['plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn', string][] = [['plan', 'Plan'], ['learn', 'Learn'], ...(FREE ? [] : [['pay', 'Payments'] as ['pay', string]]), ['bot', 'Bot access'], ['api', 'Signals API'], ...(botAccess ? [['set', 'Settings'] as ['set' | 'api', string]] : [])]
+  const tabs: ['plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn' | 'ziggy', string][] = [['plan', 'Plan'], ...(admin ? [['ziggy', 'Ziggy'] as ['ziggy', string]] : []), ['learn', 'Learn'], ...(FREE ? [] : [['pay', 'Payments'] as ['pay', string]]), ['bot', 'Bot access'], ['api', 'Signals API'], ...(botAccess ? [['set', 'Settings'] as ['set' | 'api', string]] : [])]
   const online = !!acct?.updated_at && Date.now() - new Date(acct.updated_at).getTime() < 30000
   return (
     <>
@@ -283,6 +284,7 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
       <div className="seg">{tabs.map(([k, l]) => <button key={k} className={`btn sm ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
       {msg && <div className="card"><span className="mu">{msg}</span></div>}
       {tab === 'api' && <><ApiAccess /><ApiDocs /></>}
+      {tab === 'ziggy' && admin && <OwnerCommand />}
       {tab === 'learn' && <LearnTab uid={profile.id} />}
 
       {tab === 'plan' && isAdmin && <div className="card"><b>Payments: {paymentsOn ? 'ON' : 'OFF'}</b><div className="mu" style={{ marginTop: 4 }}>Off: everyone who signs in has free access. On: plans apply. Turning it on keeps every existing account free.</div><button className="btn" style={{ marginTop: 8 }} onClick={flipPayments}>Turn payments {paymentsOn ? 'off' : 'on'}</button>{switchMsg && <div className="mu" style={{ marginTop: 6 }}>{switchMsg}</div>}</div>}

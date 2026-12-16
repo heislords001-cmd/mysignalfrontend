@@ -8,6 +8,7 @@ import { mt5Account } from './mt5-account.js'
 import { membersStats } from './members.js'
 import { eaConfig } from './ea-config.js'
 import { paymentsSwitch } from './payments.js'
+import { default as ownerCommand } from './owner-command.js'
 
 interface Req { method?: string; headers: Record<string, string | undefined>; query?: Record<string, string | string[] | undefined>; url?: string; body?: unknown }
 interface Res { status(c: number): Res; json(b: unknown): void }
@@ -28,5 +29,6 @@ export default async function handler(req: Req, res: Res) {
   if (op === 'members') return membersStats(req as any, res as any)
   if (op === 'ea-config') return eaConfig(req as any, res as any)
   if (op === 'payments') return paymentsSwitch(req as any, res as any)
+  if (op === 'owner-command') return ownerCommand(req as any, res as any)
   return res.status(404).json({ error: 'Unknown operation.' })
 }

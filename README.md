@@ -67,3 +67,15 @@ Open `https://YOUR-SITE.vercel.app/api/ping` in a browser. You should see `{"ok"
 The Bot tab has a **Results** card: finished trades, win rate, net profit or loss, today, signals vs scalps, and trades still open with their floating profit. It updates from Deriv whenever the tab opens and once a minute after that (or press Update). Each time, `/api/deriv-results` asks Deriv how every unsettled trade stands and saves the final profit or loss. The member's key is only ever sent to Deriv.
 Setup: run `migration-5.sql` in the Supabase SQL Editor (once), then redeploy this website.
 Profit is what Deriv paid out minus the stake, after Deriv's fees. Demo money only.
+
+## Ziggy owner command box (admin only)
+Sign in as admin, open Profile, then the **Ziggy** tab. Type an instruction and press
+**Send to Ziggy**. It is queued as a GitHub issue titled `[Ziggy] ...` on this repository;
+Ziggy (the owner's personal agent) checks the queue, does the work, and reports back.
+Only issues opened by the repository owner count as commands, because the repo is public.
+Never put passwords, API keys or other secrets in a command: the queue issue is public.
+
+For one-tap queueing without leaving the site, add `OWNER_GITHUB_TOKEN` in Vercel
+(Settings > Environment Variables, as a Secret): a fine-grained GitHub token with
+**Issues: read and write** on this repository only. Without it, sending a command opens
+GitHub with the issue pre-filled, and one tap there queues it.
