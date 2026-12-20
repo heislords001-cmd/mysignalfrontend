@@ -46,6 +46,10 @@
     {
       "source": "/api/owner-command",
       "destination": "/api/system?op=owner-command"
+    },
+    {
+      "source": "/api/owner-agent",
+      "destination": "/api/system?op=owner-agent"
     }
   ]
 }

@@ -79,3 +79,11 @@ For one-tap queueing without leaving the site, add `OWNER_GITHUB_TOKEN` in Verce
 (Settings > Environment Variables, as a Secret): a fine-grained GitHub token with
 **Issues: read and write** on this repository only. Without it, sending a command opens
 GitHub with the issue pre-filled, and one tap there queues it.
+
+## Owner agent, instant chat (admin only)
+The **Ziggy** tab also has an instant owner agent at the top: ask a trading or FX Desk
+question and the answer comes straight away. It runs on an NVIDIA model; get a key at
+build.nvidia.com, then add `NVIDIA_API_KEY` in Vercel (Settings > Environment Variables, as a
+Secret, never in code or chat) and redeploy. `NVIDIA_MODEL` is optional if you want a
+different NVIDIA model than the default. The agent cannot trade, change the site, or see live
+prices or member data; for real work, use the Ziggy command box below it.

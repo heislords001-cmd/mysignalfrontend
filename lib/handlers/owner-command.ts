@@ -8,7 +8,7 @@
 // confirms the issue there with one tap. No secret ever goes in code or in a command.
 import { dbHeaders, env, userFromJwt } from '../_auth.js'
 
-interface Req { method?: string; headers: Record<string, string | undefined>; body?: { command?: string } }
+interface Req { method?: string; headers: Record<string, string | undefined>; body?: { command?: string; messages?: unknown } }
 interface Res { status(c: number): Res; json(b: unknown): void }
 export const config = { maxDuration: 30 }
 
@@ -25,12 +25,12 @@ function ghHeaders(token?: string): Record<string, string> {
   return h
 }
 
-async function requireAdmin(req: Req, res: Res): Promise<boolean> {
+export async function requireAdmin(req: Req, res: Res): Promise<boolean> {
   const user = await userFromJwt((req.headers.authorization ?? '').replace('Bearer ', '').trim())
   if (!user) { res.status(401).json({ error: 'Please sign in again.' }); return false }
   const { sb } = env()
   const prof = (await (await fetch(`${sb}/rest/v1/profiles?id=eq.${user.id}&select=role`, { headers: dbHeaders() })).json()) as { role: string }[]
-  if (prof[0]?.role !== 'admin') { res.status(403).json({ error: 'Only the admin can send Ziggy commands.' }); return false }
+  if (prof[0]?.role !== 'admin') { res.status(403).json({ error: 'Only the admin can use this.' }); return false }
   return true
 }
 

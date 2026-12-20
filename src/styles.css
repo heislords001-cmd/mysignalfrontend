@@ -310,3 +310,12 @@ h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .owner-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--ln)}
 .owner-row a{color:var(--tx);font-weight:500;text-decoration:none;overflow-wrap:anywhere}
 @media (prefers-reduced-motion: reduce){.owner-examples .btn{transition:none}}
+.agent-log{display:grid;gap:8px;max-height:420px;overflow-y:auto;margin:10px 0;padding-right:2px}
+.agent-msg{max-width:88%;padding:10px 12px;border-radius:14px;border:1px solid var(--ln);background:var(--rs);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.agent-msg.user{justify-self:end;background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+.agent-msg.assistant{justify-self:start}
+.agent-compose{display:flex;gap:8px;align-items:flex-end}
+.agent-input{flex:1;min-height:52px;margin:0}
+.agent-compose .btn{min-height:52px;transition:transform 150ms cubic-bezier(0.23,1,0.32,1)}
+.agent-compose .btn:active{transform:scale(0.97)}
+@media (prefers-reduced-motion: reduce){.agent-compose .btn{transition:none}}

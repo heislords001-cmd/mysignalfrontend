@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { ago } from './ui'
+import OwnerAgent from './OwnerAgent'
 
 // Admin only (rendered only for the admin, and the server checks again): send Ziggy an instruction.
 // It is queued as a GitHub issue on the frontend repo; Ziggy picks it up, does the work, and reports back.
@@ -42,6 +43,7 @@ export default function OwnerCommand() {
 
   return (
     <>
+      <OwnerAgent />
       <div className="card">
         <h3>Ziggy — owner commands</h3>
         <p className="mu">Tell Ziggy what to do on FX Desk. It queues for him; he picks it up, does the work, and reports back. Only you can see this tab.</p>
