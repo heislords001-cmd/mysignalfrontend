@@ -13,7 +13,7 @@ export type Endpoint = { url: string; key: string; model: string; provider: stri
 export type AiResult = { ok: true; text: string; model: string } | { ok: false; status: number | null; model: string; detail: string }
 
 const PRESETS: Record<string, { url: string; keyEnv: string; text: string; vision: string }> = {
-  nvidia: { url: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', text: 'moonshotai/kimi-k3.1-pro', vision: 'nvidia/nemotron-3.5-super-vl-120b-a12b' },
+  nvidia: { url: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', text: 'nvidia/nemotron-3.5-lightning-30b-a3b', vision: 'nvidia/nemotron-3.5-super-vl-120b-a12b' },
   mistral: { url: 'https://api.mistral.ai/v1', keyEnv: 'MISTRAL_API_KEY', text: 'mistral-large-latest', vision: 'pixtral-large-latest' },
 }
 
@@ -81,5 +81,5 @@ export async function askChat(messages: { role: string; content: string }[], max
   if (!ep) return { ok: false, status: null, model: '', detail: 'No NVIDIA key is set up. Add NVIDIA_API_KEY in Vercel.' }
   const first = await send(ep, messages, maxTokens, timeoutMs, 0.4)
   if (first.ok) return first
-  return send({ ...ep, model: 'nvidia/nemotron-3-ultra-550b-a55b' }, messages, maxTokens, timeoutMs, 0.4)
+  return send({ ...ep, model: 'nvidia/nemotron-3.5-super-vl-120b-a12b' }, messages, maxTokens, timeoutMs, 0.4)
 }
