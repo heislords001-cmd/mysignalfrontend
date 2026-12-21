@@ -79,5 +79,7 @@ export async function askVision(prompt: string, dataUrl: string, timeoutMs = 400
 export async function askChat(messages: { role: string; content: string }[], maxTokens = 700, timeoutMs = 45000): Promise<AiResult> {
   const ep = aiEndpoint('text', 'nvidia')
   if (!ep) return { ok: false, status: null, model: '', detail: 'No NVIDIA key is set up. Add NVIDIA_API_KEY in Vercel.' }
-  return send(ep, messages, maxTokens, timeoutMs, 0.4)
+  const first = await send(ep, messages, maxTokens, timeoutMs, 0.4)
+  if (first.ok) return first
+  return send({ ...ep, model: 'nvidia/nemotron-3-ultra-550b-a55b' }, messages, maxTokens, timeoutMs, 0.4)
 }
