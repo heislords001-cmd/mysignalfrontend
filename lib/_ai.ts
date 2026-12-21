@@ -49,12 +49,12 @@ async function send(ep: Endpoint, messages: unknown[], maxTokens: number, timeou
     const r = await fetch(ep.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ep.key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ model: ep.model, max_tokens: maxTokens, temperature, messages }),
+      body: JSON.stringify(ep.provider==='nvidia' ? { model: ep.model, max_tokens: maxTokens, stream:false, messages } : { model: ep.model, max_tokens: maxTokens, temperature, messages }),
       signal: AbortSignal.timeout(timeoutMs),
     })
     if (!r.ok) return { ok: false, status: r.status, model: ep.model, detail: (await r.text().catch(() => '')).slice(0, 200) }
-    const j = (await r.json()) as { choices?: { message?: { content?: string } }[] }
-    const text = (j.choices?.[0]?.message?.content ?? '').trim()
+    const j = (await r.json()) as { choices?: { message?: { content?: string; reasoning_content?: string } }[] }
+    const text = (j.choices?.[0]?.message?.content || j.choices?.[0]?.message?.reasoning_content || '').trim()
     if (!text) return { ok: false, status: r.status, model: ep.model, detail: 'The model returned no text.' }
     return { ok: true, text: text.slice(0, 4000), model: ep.model }
   } catch (e) {
