@@ -75,7 +75,7 @@ export async function askVision(prompt: string, dataUrl: string, timeoutMs = 400
   const messages = [{ role: 'user', content: [{ type: 'text', text: prompt }, imagePart(ep.provider, dataUrl)] }]
   const first = await send(ep, messages, 700, timeoutMs)
   if (first.ok || ep.provider !== 'nvidia') return first
-  for (const model of ['meta/llama-3.2-90b-vision-instruct', 'meta/llama-3.2-11b-vision-instruct']) {
+  for (const model of ['meta/llama-3.2-90b-vision-instruct', 'meta/llama-3.2-11b-vision-instruct', 'google/gemma-4-31b-it', 'minimaxai/minimax-m3.1-flash', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning']) {
     if (model === ep.model) continue
     const r = await send({ ...ep, model }, messages, 700, timeoutMs)
     if (r.ok) return r
