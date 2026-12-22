@@ -72,7 +72,15 @@ export async function askModel(prompt: string, timeoutMs = 20000): Promise<strin
 export async function askVision(prompt: string, dataUrl: string, timeoutMs = 40000): Promise<AiResult> {
   const ep = aiEndpoint('vision')
   if (!ep) return { ok: false, status: null, model: '', detail: 'No AI provider is set up. Add AI_PROVIDER and its key in Vercel.' }
-  return send(ep, [{ role: 'user', content: [{ type: 'text', text: prompt }, imagePart(ep.provider, dataUrl)] }], 700, timeoutMs)
+  const messages = [{ role: 'user', content: [{ type: 'text', text: prompt }, imagePart(ep.provider, dataUrl)] }]
+  const first = await send(ep, messages, 700, timeoutMs)
+  if (first.ok || ep.provider !== 'nvidia') return first
+  for (const model of ['meta/llama-3.2-90b-vision-instruct', 'meta/llama-3.2-11b-vision-instruct']) {
+    if (model === ep.model) continue
+    const r = await send({ ...ep, model }, messages, 700, timeoutMs)
+    if (r.ok) return r
+  }
+  return { ...first, detail: 'Vision models are temporarily unavailable. Try again in a moment.' }
 }
 
 // Instant owner-agent chat: NVIDIA only (build.nvidia.com key), full history in, one reply out.
