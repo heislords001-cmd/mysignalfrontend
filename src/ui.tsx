@@ -80,12 +80,20 @@ export function CopyButton({ text }: { text: string }) {
   return <button className="btn sm copy-btn" onClick={copy} aria-label="Copy signal">{done ? 'Copied' : 'Copy'}</button>
 }
 
+export const watTime = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' WAT'
+export const isExpired = (s: Signal) => !s.outcome && !!s.expires_at && new Date(s.expires_at).getTime() <= Date.now()
+
 export function SignalCard({ s, account, plan }: { s: Signal; account?: number; plan?: { lot: number; risk_pct: number } }) {
   const sl = s.sl ?? s.runner_sl, tp1 = s.tp1 ?? s.scalp_tp
   const live = !s.outcome && !!s.expires_at && new Date(s.expires_at).getTime() > Date.now()
+  const expired = isExpired(s)
   const r = s.result_r ?? 0
+  // One status, derived once: an expired signal never reads OPEN.
   const status = s.outcome === 'tp' ? { c: 'win', t: 'Win' } : s.outcome === 'sl' ? { c: 'loss', t: 'Loss' }
-    : s.outcome === 'expired' ? { c: 'open', t: 'Ended' } : live ? { c: 'live', t: 'Live' } : { c: 'open', t: 'Open' }
+    : s.outcome === 'expired' || expired ? { c: 'open', t: 'Expired' } : live ? { c: 'live', t: 'Live' } : { c: 'open', t: 'Open' }
+  const riskDist = sl != null ? Math.abs(s.entry - sl) : 0
+  const rr = (tp: number | null | undefined) => tp != null && riskDist > 0 ? Math.abs(tp - s.entry) / riskDist : null
+  const rr1 = rr(tp1), rr2 = rr(s.tp2)
   const hold = s.max_hold_min ? `hold ${Math.round(s.max_hold_min / 60)}h` : ''
   const strat = s.strategy ? (STRAT[s.strategy] ?? s.strategy) : ''
   const fmt = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` }
@@ -95,12 +103,12 @@ export function SignalCard({ s, account, plan }: { s: Signal; account?: number; 
   const meta = [s.timeframe, hold, strat, winTxt].filter(Boolean).join(' · ')
   const backtest = s.win_rate != null && s.pf != null ? `${Math.round(s.win_rate * 100)}% wins · PF ${s.pf} · ${s.bt_trades} trades` : ''
   return (
-    <div className="scard">
+    <div className="scard" style={expired ? { opacity: 0.55 } : undefined}>
       <div className="top">
         <span className="sym">{s.symbol}</span>
         <span className={`badge ${s.side}`}>{s.side}</span>
         <span className={`badge ${status.c}`}>{status.c === 'live' && <span className="dot2" />}{status.t}</span>
-        {s.approved === false && <span className="badge test">Untested</span>}
+        {s.approved === false ? <span className="badge test">Untested</span> : s.approved === true ? <span className="badge live">Passed test</span> : null}
         <span className="right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {s.outcome && <span className={r >= 0 ? 'ok' : 'neg'} style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>{r >= 0 ? '+' : ''}{r.toFixed(1)}R</span>}
           <CopyButton text={signalText(s)} />
@@ -111,21 +119,23 @@ export function SignalCard({ s, account, plan }: { s: Signal; account?: number; 
         <div className="pill entry"><span className="pl">ENTRY</span><span className="pv">{s.entry}</span></div>
         <div className="pill sl"><span className="pl">STOP</span><span className="pv">{sl ?? '-'}</span></div>
         {tp1 != null && <div className="pill tp"><span className="pl">TP1</span><span className="pv">{tp1}</span></div>}
+        {s.tp2 != null && <div className="pill tp"><span className="pl">TP2</span><span className="pv">{s.tp2}</span></div>}
       </div>
+      {(rr1 != null || rr2 != null) && <div className="meta">Reward to risk: {rr1 != null ? `TP1 ${rr1.toFixed(2)}R` : ''}{rr1 != null && rr2 != null ? ' · ' : ''}{rr2 != null ? `TP2 ${rr2.toFixed(2)}R` : ''}</div>}
       {account != null && !s.outcome && <SizeLine s={s} account={account} riskPct={plan ? plan.risk_pct / 100 : undefined} capLot={plan?.lot} />}
       {s.risk_warning && <div className="warn">⚠ {s.risk_warning}</div>}
       {s.agreement && <div className="meta">Timeframes: {s.agreement}</div>}
       {s.ai_note && <div className="note">{s.ai_note}</div>}
       <div className="foot2">
         <span>{[leftTxt, backtest].filter(Boolean).join(' · ')}</span>
-        <span>{ago(s.created_at)}</span>
+        <span>{watTime(s.created_at)} · {ago(s.created_at)}</span>
       </div>
     </div>
   )
 }
 
 // The lot size and risk for one signal on one account. Mirrors the scanner's dollar maths (account_risk.py).
-export function sizing(s: Signal, account: number, riskPct = 0.10, capLot?: number) {
+export function sizing(s: Signal, account: number, riskPct = 0.01, capLot?: number) {
   if (s.sl == null) return null
   const budget = account * riskPct
   const dist = Math.abs(s.entry - s.sl)
@@ -140,7 +150,7 @@ export function sizing(s: Signal, account: number, riskPct = 0.10, capLot?: numb
 }
 
 export function SizeLine({ s, account, riskPct, capLot }: { s: Signal; account: number; riskPct?: number; capLot?: number }) {
-  const z = sizing(s, account, riskPct ?? 0.10, capLot)
+  const z = sizing(s, account, Math.min(riskPct ?? 0.01, 0.02), capLot)   // risk lock: never size above 2%
   if (!z) return null
   if (!z.ok) return <div className="warn">Too wide for ${account} at the smallest lot: 0.01 lots would risk ${z.minRisk.toFixed(2)} (budget ${z.budget.toFixed(2)}). Skip this one.</div>
   return <div className="sizeline">Your size: <b>{z.lot.toFixed(2)} lots</b> · risks ${z.risk.toFixed(2)} of ${z.budget.toFixed(2)}</div>

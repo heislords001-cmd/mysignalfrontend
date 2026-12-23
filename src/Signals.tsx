@@ -13,6 +13,7 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
   const [tab, setTab] = useState<Tab>('live')
   const [tf, setTf] = useState('all')
   const [info, setInfo] = useState(false)
+  const [showUntested, setShowUntested] = useState(false)
   useEffect(() => {
     if (!access) return
     const load = () => supabase.from('signals').select('*').order('created_at', { ascending: false }).limit(200).then(({ data }) => data && setSigs(data as Signal[]))
@@ -23,28 +24,50 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
   }, [access])
   if (!access) return <Locked go={goPlan} />
 
-  const byTf = sigs.filter((s) => tf === 'all' || s.timeframe === tf)
+  const byTf = sigs.filter((s) => (tf === 'all' || s.timeframe === tf) && (showUntested || s.approved !== false))
   const list = byTf.filter(IN[tab])
   const live = sigs.filter(isLive).length
-  const month = Date.now() - 30 * 86400000
-  const done = sigs.filter((s) => s.outcome && s.result_r != null && new Date(s.created_at).getTime() > month)
-  const wins = done.filter((s) => s.outcome === 'tp').length
-  const avgR = done.length ? done.reduce((a, s) => a + (s.result_r ?? 0), 0) / done.length : 0
   const approved = stats.filter((s) => s.enabled)
+  const closedAll = sigs.filter((s) => s.outcome && s.result_r != null)
+  const tally = (list: Signal[]) => {
+    const wins = list.filter((s) => s.outcome === 'tp').length
+    const netR = list.reduce((a, s) => a + (s.result_r ?? 0), 0)
+    return { n: list.length, wins, rate: list.length ? Math.round((wins / list.length) * 100) : 0, netR }
+  }
+  const group = (key: (s: Signal) => string) => {
+    const m = new Map<string, Signal[]>()
+    for (const s of closedAll) m.set(key(s), [...(m.get(key(s)) ?? []), s])
+    return [...m.entries()].map(([k, list]) => ({ k, ...tally(list) })).sort((a, b) => b.n - a.n)
+  }
+  const byPair = group((s) => s.symbol)
+  const byStrat = group((s) => s.strategy ?? 'unknown')
+  const testedClosed = tally(closedAll.filter((s) => s.approved === true))
+  const untestedClosed = tally(closedAll.filter((s) => s.approved === false))
+  const fmtR = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}R`
   const empty = { live: 'No live signals right now. New ones appear when a setup forms.', open: 'Nothing open.', closed: 'No finished signals yet. Results appear once signals hit their target or stop.' }
   return (
     <>
       <div className="shead"><h1>Signals</h1><div className="mu">{live} live now</div></div>
       <div className="seg2">
-        {(['live', 'open', 'closed'] as Tab[]).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k === 'live' ? 'Live' : k === 'open' ? 'Open' : 'Closed'} ({byTf.filter(IN[k]).length})</button>)}
+        {(['live', 'open', 'closed'] as Tab[]).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k === 'live' ? 'Live' : k === 'open' ? 'Open/Expired' : 'Closed'} ({byTf.filter(IN[k]).length})</button>)}
       </div>
-      <div className="seg">{['all', 'M5', 'M15', 'H1'].map((k) => <button key={k} className={`btn sm ${tf === k ? 'on' : ''}`} onClick={() => setTf(k)}>{k === 'all' ? 'All timeframes' : k}</button>)}</div>
+      <div className="seg">{['all', 'M5', 'M15', 'H1'].map((k) => <button key={k} className={`btn sm ${tf === k ? 'on' : ''}`} onClick={() => setTf(k)}>{k === 'all' ? 'All timeframes' : k}</button>)}<button className={`btn sm ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested' : 'Show untested'}</button></div>
+      {!showUntested && <p className="mu">Untested signals are hidden. Only strategies that passed the test are shown.</p>}
       <div className="cards">
         {list.length === 0 && <div className="card"><span className="mu">{empty[tab]}</span></div>}
         {list.map((s) => <SignalCard key={s.id} s={s} />)}
       </div>
-      {/* Live results card removed: it averaged untested signals and did not match the backtests. Publish a summary only once approved signals have a verified record. */}
-      <div className="card"><p className="mu" style={{ margin: 0 }}>No published results yet. Untested signals are shown for transparency, and a track record will appear here once a strategy passes the test.</p></div>
+      <div className="card"><h3>Signal results</h3>
+        {closedAll.length === 0 ? <p className="mu" style={{ margin: 0 }}>No closed signals with a recorded result yet. Results appear once signals hit take profit, stop loss or expiry and the scanner records the outcome.</p> : <>
+          <div className="row"><span className="mu">Tested signals closed</span><b>{testedClosed.n}{testedClosed.n ? ` · ${testedClosed.rate}% wins · ${fmtR(testedClosed.netR)}` : ''}</b></div>
+          <div className="row" style={{ marginTop: 6 }}><span className="mu">Untested signals closed</span><b>{untestedClosed.n}{untestedClosed.n ? ` · ${untestedClosed.rate}% wins · ${fmtR(untestedClosed.netR)}` : ''}</b></div>
+          <p className="mu">Net is in R, the risk multiple per signal. Pips are not stored, so they are not shown. Tested and untested are kept apart on purpose.</p>
+          {byPair.length > 0 && <><h3 className="ml">By pair</h3><table><tbody><tr><th>Pair</th><th>Closed</th><th>Wins</th><th>Net</th></tr>
+            {byPair.map((g) => <tr key={g.k}><td>{g.k}</td><td>{g.n}</td><td>{g.rate}%</td><td>{fmtR(g.netR)}</td></tr>)}</tbody></table></>}
+          {byStrat.length > 0 && <><h3 className="ml">By strategy</h3><table><tbody><tr><th>Strategy</th><th>Closed</th><th>Wins</th><th>Net</th></tr>
+            {byStrat.map((g) => <tr key={g.k}><td>{STRAT[g.k] ?? g.k}</td><td>{g.n}</td><td>{g.rate}%</td><td>{fmtR(g.netR)}</td></tr>)}</tbody></table></>}
+        </>}
+      </div>
       <div className="card"><div className="row"><h3 style={{ margin: 0 }}>How signals are picked</h3><button className="btn sm" onClick={() => setInfo(!info)}>{info ? 'Hide' : 'Show'}</button></div>
         {info && <>
           <p className="mu">The bot checks every candle close, Monday to Friday, on three timeframes: M5, M15 and H1. Each one has a bigger trend above it (H1, H4 and D1) that must agree.</p>

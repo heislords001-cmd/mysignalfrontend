@@ -20,10 +20,12 @@ export type Sub = { plan: string; expires_at: string }
 export type Payment = { id: number; reference: string; plan: string; amount: number; status: string; created_at: string }
 export type Cfg = Record<string, number | boolean>
 
+// Defaults only: a stored user setting still wins over these. Small account mode starts ON
+// with small lot caps, while the daily and basket loss limits stay strict.
 export const DEFAULTS: Cfg = {
   adx_min: 25, scalp_tp_atr: 0.5, runner_sl_atr: 1.5, session_start_utc: 12, session_end_utc: 16,
-  scalp_target: 6, runner_max: 3, max_lot_per_trade: 0.1, max_total_lots: 3, basket_stop_pct: 3, daily_loss_pct: 3,
-  small_account: false, risk_budget_pct: 15, hard_stop_atr: 2, margin_use_max_pct: 40,
+  scalp_target: 2, runner_max: 1, max_lot_per_trade: 0.01, max_total_lots: 0.05, basket_stop_pct: 3, daily_loss_pct: 3,
+  small_account: true, risk_budget_pct: 4, hard_stop_atr: 2, margin_use_max_pct: 40,
 }
 export const SMALL: Cfg = {
   small_account: true, scalp_target: 2, runner_max: 1, max_lot_per_trade: 0.01, max_total_lots: 0.05,

@@ -26,6 +26,7 @@ const LESSONS = [
 ]
 
 type Entry = { date: string; symbol: string; bias: string; entry: string; stop: string; target: string; note: string }
+type BotTrade = { id: string; when: string; label: string; status: string; profit: number | null }
 
 export default function LearnTab({ uid }: { uid: string }) {
   const [sub, setSub] = useState<'lessons' | 'practice'>('lessons')
@@ -41,12 +42,24 @@ export default function LearnTab({ uid }: { uid: string }) {
   const [riskPct, setRiskPct] = useState('0.5')
   const [perDollar, setPerDollar] = useState('1500')
   const [journal, setJournal] = useState<Entry[]>([])
+  const [botTrades, setBotTrades] = useState<BotTrade[]>([])
   const [msg, setMsg] = useState('')
 
   useEffect(() => {
     supabase.from('user_settings').select('data').eq('user_id', uid).maybeSingle().then(({ data }) => {
       const d = (data?.data ?? {}) as Record<string, unknown>
       setJournal((d.learn_journal as Entry[]) ?? [])
+    })
+    // Auto journal: bot trades already recorded in the database, shown read-only above manual entries.
+    Promise.all([
+      supabase.from('executions').select('id,symbol,side,kind,status,profit,closed_at,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(20),
+      supabase.from('mt5_trades').select('ticket,symbol,side,status,profit,opened_at,closed_at,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(20),
+    ]).then(([ex, mt]) => {
+      const rows: BotTrade[] = [
+        ...((ex.data ?? []) as any[]).map((r) => ({ id: `ex${r.id}`, when: r.closed_at ?? r.created_at, label: `${r.symbol ?? 'Trade'} ${r.side ?? ''}${r.kind === 'scalp' ? ' scalp' : ''}`.trim(), status: r.closed_at ? 'closed' : r.status, profit: r.profit != null ? Number(r.profit) : null })),
+        ...((mt.data ?? []) as any[]).map((r) => ({ id: `mt${r.ticket}`, when: r.closed_at ?? r.opened_at ?? r.created_at, label: `${r.symbol} ${r.side} MT5`, status: r.status, profit: r.profit != null ? Number(r.profit) : null })),
+      ].sort((a, b) => +new Date(b.when) - +new Date(a.when)).slice(0, 20)
+      setBotTrades(rows)
     })
   }, [uid])
 
@@ -131,12 +144,20 @@ export default function LearnTab({ uid }: { uid: string }) {
             <input type="number" placeholder="Account balance" value={account} onChange={(e) => setAccount(e.target.value)} className="input" />
             <input type="number" placeholder="Risk % per trade" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} className="input" />
             <input type="number" placeholder="Money per $1 gold move at 0.01 lots" value={perDollar} onChange={(e) => setPerDollar(e.target.value)} className="input" />
+            {Number(riskPct) > 2 && <p className="warn">Risk above 2% per trade is oversized. The desk caps risk at 2%.</p>}
             <p className="mu">Risk allowed: <b>{cap.toFixed(2)}</b> · Lot: <b>{dist ? lot.toFixed(2) : '-'}</b> {dist && lot < 0.01 ? '(stop too wide for this risk: skip)' : ''}</p>
           </div>
 
           <div className="card">
             <button className="btn p" onClick={saveEntry}>Save to my journal</button>
             {msg && <p className="mu" style={{ marginTop: 8 }}>{msg}</p>}
+            <h3 style={{ marginTop: 14 }}>Bot trades (automatic)</h3>
+            {botTrades.length === 0 && <p className="mu">No bot trades recorded yet. They appear here on their own once the bot trades.</p>}
+            {botTrades.map((b) => (
+              <div key={b.id} className="mu" style={{ marginTop: 8 }}>
+                <b>{new Date(b.when).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} WAT</b> {b.label} · {b.status}{b.profit != null && b.status === 'closed' ? ` · ${b.profit >= 0 ? '+' : ''}$${b.profit.toFixed(2)}` : ''}
+              </div>
+            ))}
             <h3 style={{ marginTop: 14 }}>My journal</h3>
             {journal.length === 0 && <p className="mu">No calls saved yet.</p>}
             {journal.slice(0, 10).map((j, i) => (

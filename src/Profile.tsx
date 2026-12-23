@@ -319,12 +319,27 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
   )
 }
 
+// Telegram alerts run in the scanner backend, not in this app. The backend sends only when
+// TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set in its own environment, which this app
+// cannot read, so the status here is honest: not connected in the app, no fake success.
+function AlertsCard() {
+  return (
+    <div className="card">
+      <h3>Telegram alerts</h3>
+      <div className="row"><span className="mu">Status in this app</span><b>Not connected</b></div>
+      <p className="mu">The scanner backend can send each new signal to Telegram, but only when its own server settings (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID) are filled in. This app cannot see those settings, so it cannot confirm alerts are live.</p>
+      <p className="mu">To connect: create a bot with BotFather in Telegram, run telegram_setup.py in the backend once, and check you receive the connected message. Until then, signals only show here.</p>
+    </div>
+  )
+}
+
 // Admin Settings: members card first, then the settings.
 function Settings({ uid, admin }: { uid: string; admin: boolean }) {
   return (
     <>
       {admin && <Collapse title="Members"><MembersCard /></Collapse>}
       {admin && <Collapse title="Chart reads"><ChartReads /></Collapse>}
+      <AlertsCard />
       <SettingsBody uid={uid} admin={admin} />
     </>
   )

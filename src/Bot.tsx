@@ -221,7 +221,8 @@ export function TradeSettings({ uid, admin }: { uid: string; admin: boolean }) {
       <h3>Signal trading</h3>
       <p className="mu">The bot follows the scanner's approved signals and holds each trade until its take profit or stop loss.</p>
       <div className="form" style={{ width: "100%" }}>{num('stake_usd', 'Stake per trade (USD, 1 to 10)', 1, 10)}{num('max_open', 'Most signal trades open at once', 1, 10)}{num('daily_max', 'Most signal trades per day', 1, 50)}</div>
-      {admin && <div className="sw"><span>Also trade untested signals<div className="mu">Your own demo account only</div></span><input type="checkbox" checked={v.trade_untested} onChange={(e) => setV({ ...v, trade_untested: e.target.checked })} /></div>}
+      {admin && <div className="sw"><span>Also trade untested signals<div className="mu">Off by default. Your own demo account only</div></span><input type="checkbox" checked={v.trade_untested} onChange={(e) => setV({ ...v, trade_untested: e.target.checked })} /></div>}
+      {admin && v.trade_untested && <p className="warn">Untested trading is ON in your saved settings. These strategies have not passed the backtest. Switch it off above and save to stop.</p>}
       <h3 className="ml">Scalp mode</h3>
       <div className="sw"><span>Scalp mode<div className="mu">Small, quick trades the bot finds itself</div></span><input type="checkbox" aria-label="Scalp mode" checked={v.scalp_enabled} onChange={(e) => setV({ ...v, scalp_enabled: e.target.checked })} /></div>
       <p className="mu">The bot reads the market on its own. While the bigger trend is confirmed, it opens small trades with a tiny take profit and a stop loss. Deriv closes each one when it hits its target, and the bot opens another. It checks about every 5 minutes, so this is not high-speed scalping. Deriv charges fees on these trades, which can eat tiny profits, so watch the results on a demo account first.</p>
@@ -526,6 +527,9 @@ export default function Bot({ uid, admin = false, botAccess, goPlan }: { uid: st
     setBotNote(res.ok ? (j.note ?? 'The bot is off.') : (j.error ?? 'The bot is off, but the scalp run may still be up.'))
   }
   const on = !!st?.bot_on
+  // One derived state drives the label and the button, so they cannot contradict each other.
+  const botState = !st ? 'loading' : on && st.kill_requested ? 'kill-pending' : on ? 'on' : st.kill_requested ? 'killed' : 'off'
+  const botLabel = { loading: 'Bot: checking', on: 'Bot on', 'kill-pending': 'Bot on, kill switch pending', killed: 'Bot off, kill switch used', off: 'Bot off' }[botState]
   const floating = acct?.floating ?? 0
   return (
     <>
@@ -543,14 +547,14 @@ export default function Bot({ uid, admin = false, botAccess, goPlan }: { uid: st
       <div className="card">
         <div className="row">
           <div>
-            <b><span className={`dot ${on ? '' : 'off'}`} />{on ? 'Bot on' : 'Bot off'}</b>
+            <b><span className={`dot ${on ? '' : 'off'}`} />{botLabel}</b>
             <div className="mu">{linked ? 'Trades on your Deriv demo account: approved signals, and small scalps if you switch scalp mode on.' : 'Connect your Deriv account above first.'}</div>
           </div>
           <button className={`btn ${on ? 'stop' : 'p'}`} disabled={!st || (!linked && !mt5)} onClick={on ? stopBot : startBot}>{on ? 'Stop bot' : 'Start bot'}</button>
           {botNote && <p className="mu">{botNote}</p>}
         </div>
         <p className="mu ml">Turning the bot off stops new trades. Trades already open keep their stop loss and take profit.</p>
-        {st?.note && <p className="mu">{st.note}</p>}
+        {st?.note && <p className="mu">Last note: {st.note}</p>}
         {err && <p className="err">{err}</p>}
         {info && <p className="mu">{info}</p>}
         <button className="btn kill" onClick={() => setConfirm(true)}>Kill switch: close all trades</button>

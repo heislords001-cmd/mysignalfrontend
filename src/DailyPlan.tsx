@@ -3,12 +3,12 @@ import { supabase } from './supabase'
 import { todayLagos } from './daily'
 import type { DailyPlan as Plan } from './daily'
 
-export const RISK_OPTIONS = [1, 2, 3, 5, 10]
+export const RISK_OPTIONS = [0.5, 1, 2]   // hard cap: 2% per trade
 
 // The daily discipline step: every day the member states the lot size and the risk they will use. Signals wait for it.
 export default function DailyPlan({ uid, account, onSaved }: { uid: string; account: number; onSaved: (p: Plan) => void }) {
   const [lot, setLot] = useState('0.01')
-  const [risk, setRisk] = useState(10)
+  const [risk, setRisk] = useState(1)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const save = async () => {
@@ -32,10 +32,11 @@ export default function DailyPlan({ uid, account, onSaved }: { uid: string; acco
       <label className="mu" style={{ display: 'block', marginTop: 10 }}>Lot size</label>
       <input type="number" step="0.01" min="0.01" max="1" value={lot} onChange={(e) => setLot(e.target.value)} className="input" />
       <label className="mu" style={{ display: 'block', marginTop: 6 }}>Risk per trade</label>
-      <div className="acct-grid" style={{ gridTemplateColumns: 'repeat(5, minmax(0,1fr))' }}>
+      <div className="acct-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
         {RISK_OPTIONS.map((r) => <button key={r} className={`acct-opt ${risk === r ? 'on' : ''}`} onClick={() => setRisk(r)}>{r}%</button>)}
       </div>
-      <p className="mu" style={{ marginTop: 8 }}>Risk budget today: <b>${(account * risk / 100).toFixed(2)}</b> on a ${account.toLocaleString('en-US')} account.</p>
+      <p className="mu" style={{ marginTop: 8 }}>Risk budget today: <b>${(account * risk / 100).toFixed(2)}</b> on a ${account.toLocaleString('en-US')} account. Risk is capped at 2% per trade.</p>
+      {Number(lot) > 0.01 && Number(lot) * 100000 > account * 50 && <p className="warn">That lot size is oversized for a ${account.toLocaleString('en-US')} account. Use 0.01 lots until the account grows.</p>}
       <button className="btn p" style={{ marginTop: 8 }} onClick={save} disabled={busy}>{busy ? 'Saving...' : "Save today's plan"}</button>
       {msg && <p className="mu" style={{ marginTop: 8, color: 'var(--sell)' }}>{msg}</p>}
     </div>

@@ -5,7 +5,7 @@ import DailyPlan from './DailyPlan'
 import NewsAlerts from './NewsAlerts'
 import { todayLagos } from './daily'
 import type { DailyPlan as Plan } from './daily'
-import { Icon, Locked, SignalCard, ago } from './ui'
+import { Icon, Locked, SignalCard, isExpired } from './ui'
 import type { ScannerState, Signal } from './types'
 import { EquityChart } from './Bot'
 
@@ -29,6 +29,7 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
   const [account, setAccount] = useState<number | null | undefined>(undefined)
   const [editing, setEditing] = useState(false)
   const [homeGoldOnly, setHomeGoldOnly] = useState(false)
+  const [showUntested, setShowUntested] = useState(false)   // quality gate: untested hidden until asked for
   const [plan, setPlan] = useState<Plan | null>(null)
   const todayOk = !!plan && plan.date === todayLagos()
   useEffect(() => {
@@ -63,13 +64,22 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
   const today = new Date().toISOString().slice(0, 10)
   const t = sigs.filter((s) => s.created_at.startsWith(today))
   const online = !!bot?.heartbeat && Date.now() - new Date(bot.heartbeat).getTime() < 1200000
+  // One state value drives every label and the button, so they cannot contradict each other.
+  // The button only switches this member's receiving on or off; it never starts or stops the shared scanner.
+  const scannerState = !bot ? 'loading' : bot.running && online ? 'running' : bot.running ? 'no-heartbeat' : 'off'
+  const scannerLabel = { loading: 'Scanner: checking', running: 'Scanner: running', 'no-heartbeat': 'Scanner: on, no recent heartbeat', off: 'Scanner: off' }[scannerState]
+  const sorted = [...sigs].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))
+  const visible = sorted.filter((s) => (!homeGoldOnly || s.symbol === 'XAUUSD') && (showUntested || s.approved !== false))
+  const fresh = visible.filter((s) => !isExpired(s))
+  const stale = visible.filter((s) => isExpired(s))
+  const untestedCount = sorted.filter((s) => s.approved === false).length
   return (
     <>
       <NewsAlerts />
       {account === null && <AccountSize uid={uid} current={null} onSaved={(n) => setAccount(n)} />}
       {account && !editing && (
         <div className="acct-chip">
-          <span>Account <b>${account.toLocaleString('en-US')}</b> · risk 10% per trade (${(account * 0.1).toFixed(2)})</span>
+          <span>Account <b>${account.toLocaleString('en-US')}</b> · risk {Math.min(todayOk && plan ? plan.risk_pct : 1, 2)}% per trade (${(account * Math.min(todayOk && plan ? plan.risk_pct : 1, 2) / 100).toFixed(2)}){todayOk && plan && plan.risk_pct > 2 ? ' (your saved plan was above the 2% cap, so sizing uses 2%)' : ''}</span>
           <button className="btn sm" onClick={() => setEditing(true)}>Change</button>
         </div>
       )}
@@ -78,12 +88,12 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
       <div className="card">
         <div className="row">
           <div>
-            <b><span className={`dot ${mine ? '' : 'off'}`} />{mine ? 'Receiving signals' : 'Signals off for you'}</b>
-            <div className="mu">{bot?.running && online ? 'Scanner running' : 'Scanner off'}</div>
+            <b><span className={`dot ${mine ? '' : 'off'}`} />{mine === undefined ? 'Checking your signals' : mine ? 'You: receiving signals' : 'You: not receiving signals'}</b>
+            <div className="mu">{scannerLabel}</div>
           </div>
           {mine !== undefined && (
             <button className={`btn ${mine ? 'stop' : 'start'}`} onClick={toggle} disabled={busy || (!mine && !todayOk)}>
-              <Icon n={mine ? 'stop' : 'play'} />{admin ? (mine ? 'Stop scanner' : 'Start scanner') : (mine ? 'Stop receiving' : 'Start receiving')}
+              <Icon n={mine ? 'stop' : 'play'} />{mine ? 'Stop receiving' : 'Start receiving'}
             </button>
           )}
         </div>
@@ -105,8 +115,13 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
       <div className="card"><h2>Latest signals</h2>
         {sigs.length === 0 && <p className="mu">No signals yet. They appear when an approved strategy finds a setup.</p>}
         {mine && !todayOk && <p className="mu">Enter today's lot size and risk above to see your signals.</p>}
-        {mine && todayOk && <div className="seg-row"><button className={`seg ${!homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(false)}>All pairs</button><button className={`seg ${homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(true)}>Gold only</button></div>}
-        {mine && todayOk ? <div className="cards">{(homeGoldOnly ? sigs.filter((s) => s.symbol === 'XAUUSD') : sigs).slice(0, 8).map((s) => <SignalCard key={s.id} s={s} account={account ?? undefined} plan={plan ?? undefined} />)}</div> : !mine ? <p className="mu">Signals are off for your account. Press Start scanner to receive them.</p> : null}
+        {mine && todayOk && <div className="seg-row"><button className={`seg ${!homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(false)}>All pairs</button><button className={`seg ${homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(true)}>Gold only</button><button className={`seg ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested' : `Show untested (${untestedCount})`}</button></div>}
+        {mine && todayOk && !showUntested && <p className="mu">Only signals from strategies that passed the test are shown. {untestedCount} untested signal{untestedCount === 1 ? '' : 's'} hidden.</p>}
+        {mine && todayOk ? <>
+          {fresh.length === 0 && <p className="mu">No fresh tested signals right now.</p>}
+          <div className="cards">{fresh.slice(0, 8).map((s) => <SignalCard key={s.id} s={s} account={account ?? undefined} plan={plan ?? undefined} />)}</div>
+          {stale.length > 0 && <><h3 style={{ marginTop: 14 }}>Expired</h3><div className="cards">{stale.slice(0, 8).map((s) => <SignalCard key={s.id} s={s} account={account ?? undefined} plan={plan ?? undefined} />)}</div></>}
+        </> : !mine ? <p className="mu">Signals are off for your account. Press Start receiving to get them.</p> : null}
       </div>
     </>
   )
