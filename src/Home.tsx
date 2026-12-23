@@ -9,7 +9,7 @@ import { Icon, Locked, SignalCard, isExpired } from './ui'
 import type { ScannerState, Signal } from './types'
 import { EquityChart } from './Bot'
 
-export default function Home({ uid, admin, access, goPlan }: { uid: string; admin: boolean; access: boolean; goPlan: () => void }) {
+export default function Home({ uid, admin, access, goPlan, goResults, goJournal }: { uid: string; admin: boolean; access: boolean; goPlan: () => void; goResults?: () => void; goJournal?: () => void }) {
   const [bot, setBot] = useState<ScannerState | null>(null)
   const [sigs, setSigs] = useState<Signal[]>([])
   const [err, setErr] = useState('')
@@ -30,6 +30,14 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
   const [editing, setEditing] = useState(false)
   const [homeGoldOnly, setHomeGoldOnly] = useState(false)
   const [showUntested, setShowUntested] = useState(false)   // quality gate: untested hidden until asked for
+  const [editingPlan, setEditingPlan] = useState(false)
+  const [gate, setGate] = useState<Record<string, { streak?: number; suspended?: boolean }>>({})
+  useEffect(() => {
+    supabase.from('settings').select('data').eq('id', 1).maybeSingle().then(({ data }) => {
+      const g = (data?.data as Record<string, unknown> | undefined)?.signal_gate
+      if (g && typeof g === 'object') setGate(g as typeof gate)
+    })
+  }, [])
   const [plan, setPlan] = useState<Plan | null>(null)
   const todayOk = !!plan && plan.date === todayLagos()
   useEffect(() => {
@@ -80,11 +88,11 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
       {account && !editing && (
         <div className="acct-chip">
           <span>Account <b>${account.toLocaleString('en-US')}</b> · risk {Math.min(todayOk && plan ? plan.risk_pct : 1, 2)}% per trade (${(account * Math.min(todayOk && plan ? plan.risk_pct : 1, 2) / 100).toFixed(2)}){todayOk && plan && plan.risk_pct > 2 ? ' (your saved plan was above the 2% cap, so sizing uses 2%)' : ''}</span>
-          <button className="btn sm" onClick={() => setEditing(true)}>Change</button>
+          <span style={{ display: 'flex', gap: 6 }}><button className="btn sm" onClick={() => setEditingPlan(!editingPlan)}>{editingPlan ? 'Close plan' : "Edit today's plan"}</button><button className="btn sm" onClick={() => setEditing(true)}>Change</button></span>
         </div>
       )}
       {editing && account && <AccountSize uid={uid} current={account} onSaved={(n) => { setAccount(n); setEditing(false) }} onClose={() => setEditing(false)} />}
-      {account && !todayOk && <DailyPlan uid={uid} account={account} onSaved={(p) => setPlan(p)} />}
+      {account && (!todayOk || editingPlan) && <DailyPlan uid={uid} account={account} initial={todayOk ? plan ?? undefined : undefined} onSaved={(p) => { setPlan(p); setEditingPlan(false) }} />}
       <div className="card">
         <div className="row">
           <div>
@@ -101,6 +109,9 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
           <div className="ml">
             <div className="row"><span className="mu">Strategies passed</span><b>{bot.approved ?? '-'} of {bot.combos ?? '-'}</b></div>
             <div className="row" style={{ marginTop: 6 }}><span className="mu">Signals today</span><b>{t.length}{t.some((s) => s.approved === false) ? ` (${t.filter((s) => s.approved === false).length} untested)` : ''}</b></div>
+            <div className="row" style={{ marginTop: 6 }}><span className="mu">Approved today</span><b>{t.filter((s) => s.approved === true).length} of 3 max</b></div>
+            {Object.keys(gate).length > 0 && <div className="row" style={{ marginTop: 6 }}><span className="mu">On probation / suspended</span><b>{Object.values(gate).filter((g) => !g.suspended && (g.streak ?? 0) === 1).length} / {Object.values(gate).filter((g) => g.suspended).length}</b></div>}
+            <p className="mu">Approved signals publish 07:00-17:00 UTC only, max 3 a day, 1 open per pair, and pause around high-impact news.</p>
           </div>
         )}
         {bot?.last_error && admin && <p className="err">Last error: {bot.last_error}</p>}
@@ -112,6 +123,7 @@ export default function Home({ uid, admin, access, goPlan }: { uid: string; admi
         <div className="stat"><span className="mu">Sell</span><b>{t.filter((s) => s.side === 'sell').length}</b></div>
       </div>
       {bot?.running && <EquityChart uid={uid} />}
+      <div className="seg-row"><button className="seg" onClick={goResults}>Results</button><button className="seg" onClick={goJournal}>Journal</button></div>
       <div className="card"><h2>Latest signals</h2>
         {sigs.length === 0 && <p className="mu">No signals yet. They appear when an approved strategy finds a setup.</p>}
         {mine && !todayOk && <p className="mu">Enter today's lot size and risk above to see your signals.</p>}

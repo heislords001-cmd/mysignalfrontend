@@ -75,7 +75,9 @@ function SettingsBody({ uid, admin }: { uid: string; admin: boolean }) {
   const save = async (e: FormEvent) => {
     e.preventDefault()
     const a = await supabase.from('user_settings').upsert({ user_id: uid, data: pick(LIMIT_KEYS) }, { onConflict: 'user_id' })
-    const b = admin ? await supabase.from('settings').update({ data: pick(SCAN_FIELDS.map((f) => f[0])) }).eq('id', 1) : null
+    // merge, never overwrite: settings.data also holds the scanner signal_gate state
+    const cur = admin ? await supabase.from('settings').select('data').eq('id', 1).maybeSingle() : null
+    const b = admin ? await supabase.from('settings').update({ data: { ...((cur?.data?.data ?? {}) as object), ...pick(SCAN_FIELDS.map((f) => f[0])) } }).eq('id', 1) : null
     const error = a.error ?? b?.error
     setMsg(error ? error.message : 'Saved. Your bot picks this up within about 30 seconds.')
   }
@@ -235,9 +237,9 @@ for s in data["signals"]:
   )
 }
 
-export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, setPaymentsOn }: { profile: P; sub: Sub | null; botAccess: boolean; refresh: () => void; paymentsOn: boolean; setPaymentsOn: (v: boolean) => void }) {
+export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, setPaymentsOn, initialTab }: { profile: P; sub: Sub | null; botAccess: boolean; refresh: () => void; paymentsOn: boolean; setPaymentsOn: (v: boolean) => void; initialTab?: 'plan' | 'learn' }) {
   const admin = profile.role === 'admin'
-  const [tab, setTab] = useState<'plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn' | 'ziggy'>('plan')
+  const [tab, setTab] = useState<'plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn' | 'ziggy'>(initialTab ?? 'plan')
   const [pays, setPays] = useState<Payment[]>([])
   const [acct, setAcct] = useState<BotAccount | null>(null)
   const [msg, setMsg] = useState('')
@@ -275,7 +277,7 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
     const j = (await res.json().catch(() => ({}))) as { payments_on?: boolean; note?: string; error?: string }
     if (res.ok) { setPaymentsOn(!!j.payments_on); setSwitchMsg(j.note ?? '') } else setSwitchMsg(j.error ?? 'Could not switch payments.')
   }
-  const tabs: ['plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn' | 'ziggy', string][] = [['plan', 'Plan'], ...(admin ? [['ziggy', 'Ziggy'] as ['ziggy', string]] : []), ['learn', 'Learn'], ...(FREE ? [] : [['pay', 'Payments'] as ['pay', string]]), ['bot', 'Bot access'], ['api', 'Signals API'], ...(botAccess ? [['set', 'Settings'] as ['set' | 'api', string]] : [])]
+  const tabs: ['plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn' | 'ziggy', string][] = [['plan', 'Plan'], ...(admin ? [['ziggy', 'Ziggy'] as ['ziggy', string]] : []), ['learn', 'Learn / Journal'], ...(FREE ? [] : [['pay', 'Payments'] as ['pay', string]]), ['bot', 'Bot access'], ['api', 'Signals API'], ...(botAccess ? [['set', 'Settings'] as ['set' | 'api', string]] : [])]
   const online = !!acct?.updated_at && Date.now() - new Date(acct.updated_at).getTime() < 30000
   return (
     <>
@@ -285,7 +287,7 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
       {msg && <div className="card"><span className="mu">{msg}</span></div>}
       {tab === 'api' && <><ApiAccess /><ApiDocs /></>}
       {tab === 'ziggy' && admin && <OwnerCommand />}
-      {tab === 'learn' && <LearnTab uid={profile.id} />}
+      {tab === 'learn' && <LearnTab uid={profile.id} initialSub={initialTab === 'learn' ? 'practice' : 'lessons'} />}
 
       {tab === 'plan' && isAdmin && <div className="card"><b>Payments: {paymentsOn ? 'ON' : 'OFF'}</b><div className="mu" style={{ marginTop: 4 }}>Off: everyone who signs in has free access. On: plans apply. Turning it on keeps every existing account free.</div><button className="btn" style={{ marginTop: 8 }} onClick={flipPayments}>Turn payments {paymentsOn ? 'off' : 'on'}</button>{switchMsg && <div className="mu" style={{ marginTop: 6 }}>{switchMsg}</div>}</div>}
       {tab === 'plan' && FREE && <div className="card"><b>Free access for now</b><div className="mu">Payments are paused. Everyone who signs in has full access.</div></div>}

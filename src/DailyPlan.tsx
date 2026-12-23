@@ -6,9 +6,9 @@ import type { DailyPlan as Plan } from './daily'
 export const RISK_OPTIONS = [0.5, 1, 2]   // hard cap: 2% per trade
 
 // The daily discipline step: every day the member states the lot size and the risk they will use. Signals wait for it.
-export default function DailyPlan({ uid, account, onSaved }: { uid: string; account: number; onSaved: (p: Plan) => void }) {
-  const [lot, setLot] = useState('0.01')
-  const [risk, setRisk] = useState(1)
+export default function DailyPlan({ uid, account, onSaved, initial }: { uid: string; account: number; onSaved: (p: Plan) => void; initial?: Plan }) {
+  const [lot, setLot] = useState(initial ? String(initial.lot) : '0.01')
+  const [risk, setRisk] = useState(initial && RISK_OPTIONS.includes(initial.risk_pct) ? initial.risk_pct : 1)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const save = async () => {

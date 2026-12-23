@@ -529,7 +529,7 @@ export default function Bot({ uid, admin = false, botAccess, goPlan }: { uid: st
   const on = !!st?.bot_on
   // One derived state drives the label and the button, so they cannot contradict each other.
   const botState = !st ? 'loading' : on && st.kill_requested ? 'kill-pending' : on ? 'on' : st.kill_requested ? 'killed' : 'off'
-  const botLabel = { loading: 'Bot: checking', on: 'Bot on', 'kill-pending': 'Bot on, kill switch pending', killed: 'Bot off, kill switch used', off: 'Bot off' }[botState]
+  const botLabel = { loading: 'Bot: checking', on: 'Bot on', 'kill-pending': 'Bot stopping: kill switch requested', killed: 'Bot off, kill switch used', off: 'Bot off' }[botState]
   const floating = acct?.floating ?? 0
   return (
     <>
@@ -554,7 +554,7 @@ export default function Bot({ uid, admin = false, botAccess, goPlan }: { uid: st
           {botNote && <p className="mu">{botNote}</p>}
         </div>
         <p className="mu ml">Turning the bot off stops new trades. Trades already open keep their stop loss and take profit.</p>
-        {st?.note && <p className="mu">Last note: {st.note}</p>}
+        {st?.note && (botState === 'off' || botState === 'killed') && <p className="mu">Last note: {st.note}</p>}
         {err && <p className="err">{err}</p>}
         {info && <p className="mu">{info}</p>}
         <button className="btn kill" onClick={() => setConfirm(true)}>Kill switch: close all trades</button>

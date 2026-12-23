@@ -28,8 +28,8 @@ const LESSONS = [
 type Entry = { date: string; symbol: string; bias: string; entry: string; stop: string; target: string; note: string }
 type BotTrade = { id: string; when: string; label: string; status: string; profit: number | null }
 
-export default function LearnTab({ uid }: { uid: string }) {
-  const [sub, setSub] = useState<'lessons' | 'practice'>('lessons')
+export default function LearnTab({ uid, initialSub }: { uid: string; initialSub?: 'lessons' | 'practice' }) {
+  const [sub, setSub] = useState<'lessons' | 'practice'>(initialSub ?? 'lessons')
   const [symbol, setSymbol] = useState('OANDA:XAUUSD')
   const [interval, setIntervalTf] = useState('15')
   const [bias, setBias] = useState<'UP' | 'DOWN' | 'UNCLEAR'>('UNCLEAR')
@@ -86,7 +86,7 @@ export default function LearnTab({ uid }: { uid: string }) {
 
   return (
     <div>
-      <div className="seg-row">{tabBtn('lessons', 'Lessons')}{tabBtn('practice', 'Chart practice')}</div>
+      <div className="seg-row">{tabBtn('lessons', 'Lessons')}{tabBtn('practice', 'Journal')}</div>
 
       {sub === 'lessons' && (
         <div className="card">

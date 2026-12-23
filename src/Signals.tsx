@@ -14,11 +14,16 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
   const [tf, setTf] = useState('all')
   const [info, setInfo] = useState(false)
   const [showUntested, setShowUntested] = useState(false)
+  const [gate, setGate] = useState<Record<string, { streak?: number; suspended?: boolean }>>({})
   useEffect(() => {
     if (!access) return
     const load = () => supabase.from('signals').select('*').order('created_at', { ascending: false }).limit(200).then(({ data }) => data && setSigs(data as Signal[]))
     load()
     supabase.from('strategy_stats').select('*').order('pf', { ascending: false }).then(({ data }) => data && setStats(data as StratStat[]))
+    supabase.from('settings').select('data').eq('id', 1).maybeSingle().then(({ data }) => {
+      const g = (data?.data as Record<string, unknown> | undefined)?.signal_gate
+      if (g && typeof g === 'object') setGate(g as typeof gate)
+    })
     const t = setInterval(load, 15000)
     return () => clearInterval(t)
   }, [access])
@@ -73,7 +78,7 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
           <p className="mu">The bot checks every candle close, Monday to Friday, on three timeframes: M5, M15 and H1. Each one has a bigger trend above it (H1, H4 and D1) that must agree.</p>
           <p className="mu"><b>Trend pullback:</b> the bigger trend is up (or down), price dips back to its 50-period average, and a candle closes back in the trend direction.</p>
           <p className="mu"><b>Structure retest:</b> price breaks the last swing high (or low), comes back to retest that level, and holds it.</p>
-          <p className="mu">Every day the bot backtests each strategy on each pair and timeframe, on data it was not tuned on, and only sends signals from combinations that passed. Past results do not promise future ones.</p>
+          <p className="mu">Every day the bot backtests each strategy on each pair and timeframe, on data it was not tuned on. A combination must pass on two rating runs in a row (probation) before it may publish, and it is suspended if its live results turn poor. Approved signals publish 07:00-17:00 UTC, max 3 a day, 1 open per pair, pausing around high-impact news. Past results do not promise future ones.</p>
           <h3 className="ml">Approved right now</h3>
           {approved.length === 0 ? <p className="mu">No combination has passed yet, so no signals are being sent.</p> :
             <table><tbody><tr><th>Pair</th><th>Time</th><th>Strategy</th><th>Wins</th><th>PF</th></tr>
