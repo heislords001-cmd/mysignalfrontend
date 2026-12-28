@@ -55,7 +55,7 @@ export function signalText(s: Signal): string {
   if (s.tp2 != null) lines.push(`TAKE PROFIT 2: ${s.tp2}`)
   if (s.agreement) lines.push(`Timeframes: ${s.agreement}`)
   if (s.risk_warning) lines.push(`Warning: ${s.risk_warning}`)
-  if (s.approved === false) lines.push('Status: untested signal')
+  if (s.approved === false) lines.push('Status: untested watch - not approved, do not auto-trade')
   return lines.join('\n')
 }
 
@@ -108,7 +108,7 @@ export function SignalCard({ s, account, plan }: { s: Signal; account?: number; 
         <span className="sym">{s.symbol}</span>
         <span className={`badge ${s.side}`}>{s.side}</span>
         <span className={`badge ${status.c}`}>{status.c === 'live' && <span className="dot2" />}{status.t}</span>
-        {s.approved === false ? <span className="badge test">Untested</span> : s.approved === true ? <span className="badge live">Passed test</span> : null}
+        {s.approved === false ? <span className="badge test">Untested watch</span> : s.approved === true ? <span className="badge live">Passed test</span> : null}
         <span className="right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {s.outcome && <span className={r >= 0 ? 'ok' : 'neg'} style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>{r >= 0 ? '+' : ''}{r.toFixed(1)}R</span>}
           <CopyButton text={signalText(s)} />
@@ -123,6 +123,7 @@ export function SignalCard({ s, account, plan }: { s: Signal; account?: number; 
       </div>
       {(rr1 != null || rr2 != null) && <div className="meta">Reward to risk: {rr1 != null ? `TP1 ${rr1.toFixed(2)}R` : ''}{rr1 != null && rr2 != null ? ' · ' : ''}{rr2 != null ? `TP2 ${rr2.toFixed(2)}R` : ''}</div>}
       {account != null && !s.outcome && <SizeLine s={s} account={account} riskPct={plan ? plan.risk_pct / 100 : undefined} capLot={plan?.lot} />}
+      {s.approved === false && <div className="warn">Untested watch - not approved, do not auto-trade. For watching and measuring only.</div>}
       {s.risk_warning && <div className="warn">⚠ {s.risk_warning}</div>}
       {s.agreement && <div className="meta">Timeframes: {s.agreement}</div>}
       {s.ai_note && <div className="note">{s.ai_note}</div>}

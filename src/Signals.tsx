@@ -56,8 +56,8 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
       <div className="seg2">
         {(['live', 'open', 'closed'] as Tab[]).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k === 'live' ? 'Live' : k === 'open' ? 'Open/Expired' : 'Closed'} ({byTf.filter(IN[k]).length})</button>)}
       </div>
-      <div className="seg">{['all', 'M5', 'M15', 'H1'].map((k) => <button key={k} className={`btn sm ${tf === k ? 'on' : ''}`} onClick={() => setTf(k)}>{k === 'all' ? 'All timeframes' : k}</button>)}<button className={`btn sm ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested' : 'Show untested'}</button></div>
-      {!showUntested && <p className="mu">Untested signals are hidden. Only strategies that passed the test are shown.</p>}
+      <div className="seg">{['all', 'M5', 'M15', 'H1'].map((k) => <button key={k} className={`btn sm ${tf === k ? 'on' : ''}`} onClick={() => setTf(k)}>{k === 'all' ? 'All timeframes' : k}</button>)}<button className={`btn sm ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested watch' : 'Show untested watch'}</button></div>
+      {!showUntested && <p className="mu">Untested watch signals are hidden. Only approved strategies are shown. Watch means not approved, do not auto-trade.</p>}
       <div className="cards">
         {list.length === 0 && <div className="card"><span className="mu">{empty[tab]}</span></div>}
         {list.map((s) => <SignalCard key={s.id} s={s} />)}
@@ -65,7 +65,7 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
       <div className="card"><h3>Signal results</h3>
         {closedAll.length === 0 ? <p className="mu" style={{ margin: 0 }}>No closed signals with a recorded result yet. Results appear once signals hit take profit, stop loss or expiry and the scanner records the outcome.</p> : <>
           <div className="row"><span className="mu">Tested signals closed</span><b>{testedClosed.n}{testedClosed.n ? ` · ${testedClosed.rate}% wins · ${fmtR(testedClosed.netR)}` : ''}</b></div>
-          <div className="row" style={{ marginTop: 6 }}><span className="mu">Untested signals closed</span><b>{untestedClosed.n}{untestedClosed.n ? ` · ${untestedClosed.rate}% wins · ${fmtR(untestedClosed.netR)}` : ''}</b></div>
+          <div className="row" style={{ marginTop: 6 }}><span className="mu">Untested watch closed</span><b>{untestedClosed.n}{untestedClosed.n ? ` · ${untestedClosed.rate}% wins · ${fmtR(untestedClosed.netR)}` : ''}</b></div>
           <p className="mu">Net is in R, the risk multiple per signal. Pips are not stored, so they are not shown. Tested and untested are kept apart on purpose.</p>
           {byPair.length > 0 && <><h3 className="ml">By pair</h3><table><tbody><tr><th>Pair</th><th>Closed</th><th>Wins</th><th>Net</th></tr>
             {byPair.map((g) => <tr key={g.k}><td>{g.k}</td><td>{g.n}</td><td>{g.rate}%</td><td>{fmtR(g.netR)}</td></tr>)}</tbody></table></>}
@@ -78,7 +78,7 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
           <p className="mu">The bot checks every candle close, Monday to Friday, on three timeframes: M5, M15 and H1. Each one has a bigger trend above it (H1, H4 and D1) that must agree.</p>
           <p className="mu"><b>Trend pullback:</b> the bigger trend is up (or down), price dips back to its 50-period average, and a candle closes back in the trend direction.</p>
           <p className="mu"><b>Structure retest:</b> price breaks the last swing high (or low), comes back to retest that level, and holds it.</p>
-          <p className="mu">Every day the bot backtests each strategy on each pair and timeframe, on data it was not tuned on. A combination must pass the daily rating test (probation) before it may publish, and it is suspended if its live results turn poor. Approved signals publish 07:00-17:00 UTC, max 3 a day, 1 open per pair, pausing around high-impact news. Past results do not promise future ones.</p>
+          <p className="mu">Every day the bot backtests each strategy on each pair and timeframe, on data it was not tuned on. A combination must pass the daily rating test (probation) before it may publish, and it is suspended if its live results turn poor. Approved signals publish 07:00-17:00 UTC, max 3 a day, 1 open per pair, pausing around high-impact news. Setups from combinations that have not passed publish in the untested watch lane instead: same hours and news pause, deduped, max 10 a day and 1 open per pair, tracked to outcome so their quality can be judged, never auto-traded. Past results do not promise future ones.</p>
           <h3 className="ml">Approved right now</h3>
           {approved.length === 0 ? <p className="mu">No combination has passed yet, so no signals are being sent.</p> :
             <table><tbody><tr><th>Pair</th><th>Time</th><th>Strategy</th><th>Wins</th><th>PF</th></tr>

@@ -4,6 +4,7 @@ export type Signal = {
   sl: number | null; tp1: number | null; tp2: number | null; expires_at: string | null; max_hold_min: number | null
   win_rate: number | null; pf: number | null; bt_trades: number | null; outcome: string | null; result_r: number | null
   approved?: boolean
+  source?: string | null   // 'approved' | 'watch' (untested watch lane)
   ai_note?: string | null
   agreement?: string | null
   risk_warning?: string | null

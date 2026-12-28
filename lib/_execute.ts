@@ -67,8 +67,7 @@ export async function executeSignal(s: Signal): Promise<Tally> {
   if (!m) return { ...zero(), note: 'no member has the bot on' }
   const approved = s.approved !== false
   const eligible = m.ids.filter((id) => {
-    const admin = m.P.get(id)?.role === 'admin'
-    const mayTrade = approved || (admin && m.U.get(id)?.data?.trade_untested === true)      // untested signals: the admin's own demo only
+    const mayTrade = approved      // untested watch signals never auto-trade, for anyone (Emmanuel, 2026-12-28)
     return hasPlan(m, id) && mayTrade && m.L.has(id) && m.K.has(id) && m.U.get(id)?.data?.signals_on !== false
   })
   return runOrder({ kind: 'signal', key: `signal:${s.id}`, signalId: s.id, symbol: s.symbol, side: s.side as 'buy' | 'sell', entry: Number(s.entry), sl: Number(s.sl), tp1: Number(s.tp1) }, eligible, m)

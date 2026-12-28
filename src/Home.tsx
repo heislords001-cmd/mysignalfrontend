@@ -108,27 +108,27 @@ export default function Home({ uid, admin, access, goPlan, goResults, goJournal 
         {admin && bot && (
           <div className="ml">
             <div className="row"><span className="mu">Strategies passed</span><b>{bot.approved ?? '-'} of {bot.combos ?? '-'}</b></div>
-            <div className="row" style={{ marginTop: 6 }}><span className="mu">Signals today</span><b>{t.length}{t.some((s) => s.approved === false) ? ` (${t.filter((s) => s.approved === false).length} untested)` : ''}</b></div>
+            <div className="row" style={{ marginTop: 6 }}><span className="mu">Signals today</span><b>{t.filter((s) => s.approved !== false).length} approved · {t.filter((s) => s.approved === false).length} watch</b></div>
             <div className="row" style={{ marginTop: 6 }}><span className="mu">Approved today</span><b>{t.filter((s) => s.approved === true).length} of 3 max</b></div>
             {Object.keys(gate).length > 0 && <div className="row" style={{ marginTop: 6 }}><span className="mu">Cleared probation / suspended</span><b>{Object.values(gate).filter((g) => !g.suspended && (g.streak ?? 0) >= 1).length} / {Object.values(gate).filter((g) => g.suspended).length}</b></div>}
-            <p className="mu">Approved signals publish 07:00-17:00 UTC only, max 3 a day, 1 open per pair, and pause around high-impact news.</p>
+            <p className="mu">Approved signals publish 07:00-17:00 UTC only, max 3 a day, 1 open per pair, and pause around high-impact news. Untested watch setups publish under the same hours and news pause, max 10 a day, 1 open per pair, clearly marked and never auto-traded.</p>
           </div>
         )}
         {bot?.last_error && admin && <p className="err">Last error: {bot.last_error}</p>}
         {err && <p className="err">{err}</p>}
       </div>
       <div className="stats">
-        <div className="stat"><span className="mu">Today</span><b>{t.length}</b></div>
-        <div className="stat"><span className="mu">Buy</span><b>{t.filter((s) => s.side === 'buy').length}</b></div>
-        <div className="stat"><span className="mu">Sell</span><b>{t.filter((s) => s.side === 'sell').length}</b></div>
+        <div className="stat"><span className="mu">Approved today</span><b>{t.filter((s) => s.approved !== false).length}</b></div>
+        <div className="stat"><span className="mu">Buy</span><b>{t.filter((s) => s.approved !== false && s.side === 'buy').length}</b></div>
+        <div className="stat"><span className="mu">Sell</span><b>{t.filter((s) => s.approved !== false && s.side === 'sell').length}</b></div>
       </div>
       {bot?.running && <EquityChart uid={uid} />}
       <div className="seg-row"><button className="seg" onClick={goResults}>Results</button><button className="seg" onClick={goJournal}>Journal</button></div>
       <div className="card"><h2>Latest signals</h2>
         {sigs.length === 0 && <p className="mu">No signals yet. They appear when an approved strategy finds a setup.</p>}
         {mine && !todayOk && <p className="mu">Enter today's lot size and risk above to see your signals.</p>}
-        {mine && todayOk && <div className="seg-row"><button className={`seg ${!homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(false)}>All pairs</button><button className={`seg ${homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(true)}>Gold only</button><button className={`seg ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested' : `Show untested (${untestedCount})`}</button></div>}
-        {mine && todayOk && !showUntested && <p className="mu">Only signals from strategies that passed the test are shown. {untestedCount} untested signal{untestedCount === 1 ? '' : 's'} hidden.</p>}
+        {mine && todayOk && <div className="seg-row"><button className={`seg ${!homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(false)}>All pairs</button><button className={`seg ${homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(true)}>Gold only</button><button className={`seg ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested watch' : `Show untested watch (${untestedCount})`}</button></div>}
+        {mine && todayOk && !showUntested && <p className="mu">Only approved signals are shown. {untestedCount} untested watch signal{untestedCount === 1 ? '' : 's'} hidden. Watch means not approved, do not auto-trade.</p>}
         {mine && todayOk ? <>
           {fresh.length === 0 && <p className="mu">No fresh tested signals right now.</p>}
           <div className="cards">{fresh.slice(0, 8).map((s) => <SignalCard key={s.id} s={s} account={account ?? undefined} plan={plan ?? undefined} />)}</div>

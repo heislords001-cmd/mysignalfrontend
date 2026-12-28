@@ -40,5 +40,5 @@ export default async function handler(req: Req & { query?: Record<string, unknow
     `${sb}/rest/v1/signals?${filter}created_at=gte.${since}&select=symbol,side,timeframe,strategy,entry,sl,tp1,tp2,approved,agreement,risk_warning,expires_at,created_at&order=created_at.desc&limit=30`,
     { headers: h })).json()) as Record<string, unknown>[]
   return res.status(200).json({ ok: true, count: rows.length, signals: rows,
-    note: 'approved: true means the strategy passed the test. approved: false means it is untested, and past untested signals have lost money. Size stops and targets to your own account.' })
+    note: 'approved: true means the strategy passed the test. approved: false means untested watch: not approved, do not auto-trade, past untested signals have lost money. Size stops and targets to your own account.' })
 }

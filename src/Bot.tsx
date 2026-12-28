@@ -209,7 +209,7 @@ export function TradeSettings({ uid, admin }: { uid: string; admin: boolean }) {
   const save = async (e: FormEvent) => {
     e.preventDefault()
     const { data } = await supabase.from('user_settings').select('data').eq('user_id', uid).maybeSingle()
-    const merged = { ...((data?.data ?? {}) as object), ...v, trade_untested: admin && v.trade_untested }
+    const merged = { ...((data?.data ?? {}) as object), ...v, trade_untested: false }
     const { error } = await supabase.from('user_settings').upsert({ user_id: uid, data: merged }, { onConflict: 'user_id' })
     setMsg(error ? error.message : 'Saved. The next trade uses these numbers.')
   }
@@ -221,8 +221,7 @@ export function TradeSettings({ uid, admin }: { uid: string; admin: boolean }) {
       <h3>Signal trading</h3>
       <p className="mu">The bot follows the scanner's approved signals and holds each trade until its take profit or stop loss.</p>
       <div className="form" style={{ width: "100%" }}>{num('stake_usd', 'Stake per trade (USD, 1 to 10)', 1, 10)}{num('max_open', 'Most signal trades open at once', 1, 10)}{num('daily_max', 'Most signal trades per day', 1, 50)}</div>
-      {admin && <div className="sw"><span>Also trade untested signals<div className="mu">Off by default. Your own demo account only</div></span><input type="checkbox" checked={v.trade_untested} onChange={(e) => setV({ ...v, trade_untested: e.target.checked })} /></div>}
-      {admin && v.trade_untested && <p className="warn">Untested trading is ON in your saved settings. These strategies have not passed the backtest. Switch it off above and save to stop.</p>}
+      <p className="mu">Untested watch signals are never auto-traded. The bot only trades approved signals.</p>
       <h3 className="ml">Scalp mode</h3>
       <div className="sw"><span>Scalp mode<div className="mu">Small, quick trades the bot finds itself</div></span><input type="checkbox" aria-label="Scalp mode" checked={v.scalp_enabled} onChange={(e) => setV({ ...v, scalp_enabled: e.target.checked })} /></div>
       <p className="mu">The bot reads the market on its own. While the bigger trend is confirmed, it opens small trades with a tiny take profit and a stop loss. Deriv closes each one when it hits its target, and the bot opens another. It checks about every 5 minutes, so this is not high-speed scalping. Deriv charges fees on these trades, which can eat tiny profits, so watch the results on a demo account first.</p>
