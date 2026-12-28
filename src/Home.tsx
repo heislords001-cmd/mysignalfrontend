@@ -110,7 +110,7 @@ export default function Home({ uid, admin, access, goPlan, goResults, goJournal 
             <div className="row"><span className="mu">Strategies passed</span><b>{bot.approved ?? '-'} of {bot.combos ?? '-'}</b></div>
             <div className="row" style={{ marginTop: 6 }}><span className="mu">Signals today</span><b>{t.length}{t.some((s) => s.approved === false) ? ` (${t.filter((s) => s.approved === false).length} untested)` : ''}</b></div>
             <div className="row" style={{ marginTop: 6 }}><span className="mu">Approved today</span><b>{t.filter((s) => s.approved === true).length} of 3 max</b></div>
-            {Object.keys(gate).length > 0 && <div className="row" style={{ marginTop: 6 }}><span className="mu">On probation / suspended</span><b>{Object.values(gate).filter((g) => !g.suspended && (g.streak ?? 0) === 1).length} / {Object.values(gate).filter((g) => g.suspended).length}</b></div>}
+            {Object.keys(gate).length > 0 && <div className="row" style={{ marginTop: 6 }}><span className="mu">Cleared probation / suspended</span><b>{Object.values(gate).filter((g) => !g.suspended && (g.streak ?? 0) >= 1).length} / {Object.values(gate).filter((g) => g.suspended).length}</b></div>}
             <p className="mu">Approved signals publish 07:00-17:00 UTC only, max 3 a day, 1 open per pair, and pause around high-impact news.</p>
           </div>
         )}
