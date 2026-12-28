@@ -42,7 +42,7 @@ export default async function handler(req: Req, res: Res) {
     const user = await userFromJwt((req.headers.authorization ?? '').replace('Bearer ', ''))
     if (!user) return res.status(401).json({ error: 'Please sign in again.' })
     const { sb } = env(), h = dbHeaders()
-    if (!aiEndpoint('vision')) return res.status(500).json({ error: 'No AI model is set up for chart reading. In Vercel add AI_PROVIDER and AI_API_KEY (or NVIDIA_API_KEY / MISTRAL_API_KEY), and AI_VISION_MODEL, then redeploy.' })
+    if (!aiEndpoint('vision') && !process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) return res.status(500).json({ error: 'No AI model is set up for chart reading. In Vercel add GROQ_API_KEY, GEMINI_API_KEY or NVIDIA_API_KEY, then redeploy.' })
 
     // who may use it: admin, or a member with an active plan
     const prof = (await (await fetch(`${sb}/rest/v1/profiles?id=eq.${user.id}&select=role`, { headers: h })).json()) as { role: string }[]
@@ -68,7 +68,9 @@ export default async function handler(req: Req, res: Res) {
     const today = (await (await fetch(`${sb}/rest/v1/chart_reads?user_id=eq.${user.id}&created_at=gte.${midnight.toISOString()}&select=id`, { headers: h })).json()) as unknown[]
     if (Array.isArray(today) && today.length >= DAILY_LIMIT) return res.status(429).json({ error: `Daily limit of ${DAILY_LIMIT} chart reads reached. It resets at midnight UTC.` })
 
+    const started = Date.now()
     const ai = await askVision(PROMPT(), `data:image/${kind};base64,${m[2]}`)
+    const elapsed_ms = Date.now() - started
     if (!ai.ok) return res.status(502).json({ error: `The chart reader could not answer (status ${ai.status ?? 'none'}, model ${ai.model || 'not set'}). ${ai.detail}`.trim() })
     const text = ai.text
     const start = text.indexOf('{'), end = text.lastIndexOf('}') + 1
@@ -116,7 +118,7 @@ export default async function handler(req: Req, res: Res) {
 
     // save the text read only, never the image
     await fetch(`${sb}/rest/v1/chart_reads`, { method: 'POST', headers: h, body: JSON.stringify({ user_id: user.id, symbol, timeframe: timeframe ?? '?', read }) })
-    return res.status(200).json({ ok: true, symbol, timeframe: timeframe ?? '?', reference: ref, read, setup, signal, disclaimer: 'Signal read from your chart with levels from our live data. Untested: risk 1 percent, never above 2 percent.' })
+    return res.status(200).json({ ok: true, symbol, timeframe: timeframe ?? '?', reference: ref, read, setup, signal, model: ai.model, elapsed_ms, disclaimer: 'Signal read from your chart with levels from our live data. Untested: risk 1 percent, never above 2 percent.' })
   } catch (e) {
     return res.status(500).json({ error: `The server hit an error: ${(e as Error).message}` })
   }

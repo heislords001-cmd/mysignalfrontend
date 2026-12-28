@@ -23,12 +23,12 @@ async function toJpeg(file: File): Promise<string> {
       i.onerror = () => reject(new Error('This photo format is not supported on this device. Take a new photo or pick a screenshot.'))
       i.src = url
     })
-    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight))
+    const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight))
     const c = document.createElement('canvas')
     c.width = Math.round(img.naturalWidth * scale)
     c.height = Math.round(img.naturalHeight * scale)
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
-    return c.toDataURL('image/jpeg', 0.85)
+    return c.toDataURL('image/jpeg', 0.8)
   } finally {
     URL.revokeObjectURL(url)
   }
@@ -148,7 +148,7 @@ export default function ChartTab({ uid, admin = false }: { uid: string; admin?: 
     const { data } = await supabase.auth.getSession()
     // never wait forever: stop after 55 seconds and say so
     const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), 55000)
+    const timer = setTimeout(() => ctrl.abort(), 30000)
     try {
       const res = await fetch('/api/chart-read', {
         method: 'POST',
@@ -216,11 +216,11 @@ export default function ChartTab({ uid, admin = false }: { uid: string; admin?: 
                   />
                 )}
                 <div className="drop-actions">
-                  <button className="btn brown" disabled={busy || sending44} onClick={read}>{busy ? 'Reading the chart...' : 'Read this chart'}</button>
-                  {admin && <button className="btn p" disabled={busy || sending44} onClick={sendTo44}>{sending44 ? 'Sending to Agent 44...' : 'Send to Agent 44'}</button>}
+                  <button className="btn brown" disabled={busy || sending44} onClick={read}>{busy ? 'Reading chart, seconds...' : 'Get instant signal'}</button>
+                  {admin && <button className="btn p" disabled={busy || sending44} onClick={sendTo44}>{sending44 ? 'Sending to Agent 44...' : 'Send to Agent 44 (deep read)'}</button>}
                   <button className="btn" disabled={busy || sending44} onClick={() => { setPreview(''); setResult(null); setMsg44(''); setErr44(''); setNote44('') }}>Remove</button>
                 </div>
-                {admin && <p className="mu">Send to Agent 44 queues this chart for him personally. His signal returns below in Agent 44 reads, usually within about 15 minutes.</p>}
+                {admin && <p className="mu">Get instant signal reads the chart now, in seconds. Send to Agent 44 is the deep owner read: it queues for him personally and his signal returns below in Agent 44 reads, usually within about 15 minutes.</p>}
                 {msg44 && <p className="ok">{msg44}</p>}
                 {err44 && <p className="err" style={{ wordBreak: 'break-word' }}>{err44}</p>}
               </div>

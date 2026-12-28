@@ -13,7 +13,9 @@ export type Endpoint = { url: string; key: string; model: string; provider: stri
 export type AiResult = { ok: true; text: string; model: string } | { ok: false; status: number | null; model: string; detail: string }
 
 const PRESETS: Record<string, { url: string; keyEnv: string; text: string; vision: string }> = {
-  nvidia: { url: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', text: 'nvidia/nemotron-3.5-lightning-30b-a3b', vision: 'nvidia/nemotron-3.5-super-vl-120b-a12b' },
+  nvidia: { url: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', text: 'nvidia/nemotron-3.5-lightning-30b-a3b', vision: 'meta/llama-3.2-11b-vision-instruct' },
+  groq: { url: 'https://api.groq.com/openai/v1', keyEnv: 'GROQ_API_KEY', text: 'llama-3.3-70b-versatile', vision: 'qwen/qwen3.6-27b' },
+  gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai', keyEnv: 'GEMINI_API_KEY', text: 'gemini-2.5-flash', vision: 'gemini-2.5-flash' },
   mistral: { url: 'https://api.mistral.ai/v1', keyEnv: 'MISTRAL_API_KEY', text: 'mistral-large-latest', vision: 'pixtral-large-latest' },
 }
 
@@ -44,13 +46,14 @@ function imagePart(provider: string, dataUrl: string) {
   return provider === 'mistral' ? { type: 'image_url', image_url: dataUrl } : { type: 'image_url', image_url: { url: dataUrl } }
 }
 
-async function send(ep: Endpoint, messages: unknown[], maxTokens: number, timeoutMs: number, temperature = 0.1): Promise<AiResult> {
+async function send(ep: Endpoint, messages: unknown[], maxTokens: number, timeoutMs: number, temperature = 0.1, outer?: AbortSignal): Promise<AiResult> {
   try {
+    const signal = outer ? AbortSignal.any([outer, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
     const r = await fetch(ep.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ep.key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(ep.provider==='nvidia' ? { model: ep.model, max_tokens: maxTokens, stream:false, messages } : { model: ep.model, max_tokens: maxTokens, temperature, messages }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     })
     if (!r.ok) return { ok: false, status: r.status, model: ep.model, detail: (await r.text().catch(() => '')).slice(0, 200) }
     const j = (await r.json()) as { choices?: { message?: { content?: string; reasoning_content?: string } }[] }
@@ -69,19 +72,56 @@ export async function askModel(prompt: string, timeoutMs = 20000): Promise<strin
   return r.ok ? r.text.slice(0, 600) : null
 }
 
-export async function askVision(prompt: string, dataUrl: string, timeoutMs = 40000): Promise<AiResult> {
-  const ep = aiEndpoint('vision')
-  if (!ep) return { ok: false, status: null, model: '', detail: 'No AI provider is set up. Add AI_PROVIDER and its key in Vercel.' }
-  const messages = [{ role: 'user', content: [{ type: 'text', text: prompt }, imagePart(ep.provider, dataUrl)] }]
-  if (ep.provider !== 'nvidia') return send(ep, messages, 500, timeoutMs)
-  // Race fast vision models in parallel. Sequential 40s fallbacks exceeded the 60s function limit and returned 503.
-  const models = [...new Set([ep.model, 'meta/llama-3.2-11b-vision-instruct', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'meta/llama-3.2-90b-vision-instruct'])]
-  const cap = Math.min(timeoutMs, 25000)
-  const results = await Promise.all(models.map(model => send({ ...ep, model }, messages, 500, cap)))
-  const hit = results.find(r => r.ok)
-  if (hit) return hit
-  const first = results[0]
-  return first.ok ? first : { ...first, detail: 'Vision models are temporarily unavailable. Try again in a moment.' }
+// Vision candidates across every provider whose key is present in Vercel, fastest first.
+// Groq (qwen3.6-27b, current Groq vision model; llama-4-scout was decommissioned) and
+// Gemini Flash answer in seconds when their keys are set. NVIDIA free vision endpoints
+// 503 under capacity, so several are raced and the FIRST success wins, aborting the rest.
+// The old code awaited all models, so even a fast success waited out the slowest timeout.
+function visionCandidates(): Endpoint[] {
+  const out: Endpoint[] = []
+  const add = (provider: string, models: string[]) => {
+    const preset = PRESETS[provider]
+    const key = env(preset.keyEnv) || (aiProvider() === provider ? env('AI_API_KEY') : '')
+    if (!key) return
+    for (const model of models) out.push({ url: `${preset.url}/chat/completions`, key, model, provider })
+  }
+  add('groq', [env('GROQ_VISION_MODEL') || 'qwen/qwen3.6-27b', 'meta-llama/llama-4-maverick-17b-128e-instruct'])
+  add('gemini', [env('GEMINI_VISION_MODEL') || 'gemini-2.5-flash'])
+  add('nvidia', [...new Set([
+    env('AI_VISION_MODEL') || env('NVIDIA_VISION_MODEL') || 'meta/llama-3.2-11b-vision-instruct',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+    'google/gemma-4-31b-it',
+    'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    'meta/llama-3.2-90b-vision-instruct',
+  ])])
+  add('mistral', ['pixtral-large-latest'])
+  return out
+}
+
+export async function askVision(prompt: string, dataUrl: string, timeoutMs = 20000): Promise<AiResult> {
+  const candidates = visionCandidates()
+  if (!candidates.length) return { ok: false, status: null, model: '', detail: 'No AI provider is set up. Add GROQ_API_KEY, GEMINI_API_KEY or NVIDIA_API_KEY in Vercel.' }
+  const ctrl = new AbortController()
+  const cap = Math.min(timeoutMs, 20000)
+  const attempts = candidates.map((ep) => {
+    const messages = [{ role: 'user', content: [{ type: 'text', text: prompt }, imagePart(ep.provider, dataUrl)] }]
+    return send(ep, messages, 450, cap, 0.1, ctrl.signal).then((r) => {
+      if (!r.ok) throw r
+      return r
+    })
+  })
+  try {
+    const hit = await Promise.any(attempts)
+    ctrl.abort()
+    return hit
+  } catch (e) {
+    const errs = (e as AggregateError).errors as Extract<AiResult, { ok: false }>[] | undefined
+    const first = errs?.find((r) => r.status === 503) ?? errs?.[0]
+    const tried = candidates.map((c) => c.model).join(', ')
+    return first
+      ? { ...first, detail: `Vision models are temporarily unavailable (tried ${tried}). Try again in a moment, or send the chart to Agent 44.` }
+      : { ok: false, status: null, model: '', detail: 'Vision models are temporarily unavailable. Try again in a moment.' }
+  }
 }
 
 // Instant owner-agent chat: NVIDIA only (build.nvidia.com key), full history in, one reply out.
