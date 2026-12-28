@@ -4,7 +4,7 @@ import { Icon, ago } from './ui'
 
 type Read = {
   visible_trend?: string; candles?: string; swing_points?: string; visible_levels?: string
-  possible_setup?: string; setup_condition?: string; not_visible?: string
+  possible_setup?: string; setup_condition?: string; not_visible?: string; direction?: string; entry_zone?: string; invalidation?: string; trigger?: string; risk_note?: string; reasoning?: string
 }
 type Setup = { side: string; entry: number; stop_loss: number; take_profit_1: number; take_profit_2: number; basis: string }
 type Saved = { id: number; symbol: string; timeframe: string; read: Read; created_at: string }
@@ -169,6 +169,17 @@ export default function ChartTab({ uid }: { uid: string }) {
   )
 }
 
+function signalText(read: Read): string {
+  const d = (read.direction ?? read.possible_setup ?? '').toUpperCase()
+  if (d !== 'BUY' && d !== 'SELL') return `NO TRADE${read.trigger && read.trigger !== 'none' ? `: wait for ${read.trigger}` : ''}`
+  const parts = [d]
+  if (read.entry_zone && read.entry_zone !== 'none') parts.push(`entry zone ${read.entry_zone}`)
+  if (read.invalidation) parts.push(`invalidation ${read.invalidation}`)
+  if (read.risk_note) parts.push(read.risk_note)
+  if (read.reasoning) parts.push(read.reasoning)
+  return parts.join(' · ')
+}
+
 function ReadCard({ read, symbol, timeframe, reference, setup, compact }: { read: Read; symbol: string; timeframe: string; reference: string | null; setup: Setup | null; compact?: boolean }) {
   return (
     <div className={`card read-card ${compact ? 'compact' : ''}`}>
@@ -179,10 +190,10 @@ function ReadCard({ read, symbol, timeframe, reference, setup, compact }: { read
       <Block title="Last candles" text={read.candles} />
       <Block title="Swing points" text={read.swing_points} />
       <Block title="Visible levels" text={read.visible_levels} />
-      <Block title="Possible setup" text={read.possible_setup && read.possible_setup !== 'none' ? `${read.possible_setup.toUpperCase()}: ${read.setup_condition ?? ''}` : 'None visible'} />
+      <Block title="Signal" text={signalText(read)} />
       {setup && (
         <div className="block">
-          <div className="label">Possible setup from our live data</div>
+          <div className="label">Signal levels from our live data</div>
           <div className="pills">
             <div className="pill entry"><span className="pl">ENTRY</span><span className="pv">{setup.entry}</span></div>
             <div className="pill sl"><span className="pl">STOP LOSS</span><span className="pv">{setup.stop_loss}</span></div>
@@ -194,7 +205,7 @@ function ReadCard({ read, symbol, timeframe, reference, setup, compact }: { read
       )}
       <Block title="Not visible on this chart" text={read.not_visible} />
       {reference && <Block title="Our live data" text={reference} />}
-      <div className="disclaimer">Describes what is on the chart. A possible setup is not a signal and has not been tested.</div>
+      <div className="disclaimer">Signal read from your chart, levels from our live data. Untested: risk 1 percent, never above 2 percent.</div>
     </div>
   )
 }

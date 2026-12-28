@@ -309,6 +309,11 @@ h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .owner-examples .btn:active{transform:scale(0.97)}
 .owner-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--ln)}
 .owner-row a{color:var(--tx);font-weight:500;text-decoration:none;overflow-wrap:anywhere}
+.owner-row-block{display:block}
+.owner-chart-pick{display:flex;gap:10px;align-items:flex-start;margin-top:12px}
+.owner-chart-thumb{display:block;max-width:220px;width:100%;height:auto;border-radius:10px;border:1px solid var(--ln);margin-top:10px}
+.owner-chart-pick .owner-chart-thumb{margin-top:0}
+.owner-answer{margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);line-height:1.5}
 @media (prefers-reduced-motion: reduce){.owner-examples .btn{transition:none}}
 .agent-log{display:grid;gap:8px;max-height:420px;overflow-y:auto;margin:10px 0;padding-right:2px}
 .agent-msg{max-width:88%;padding:10px 12px;border-radius:14px;border:1px solid var(--ln);background:var(--rs);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}

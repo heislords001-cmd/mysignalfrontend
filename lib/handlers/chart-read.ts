@@ -1,7 +1,8 @@
 import { freeAccess } from '../_free.js'
-// Optional chart reading. A member uploads a chart screenshot; a vision model describes what it sees.
-// It is an OPINION, never a signal: it does not create signals, executions or trades.
-// Trade levels come only from our own market data (market_state), shown next to the read for reference.
+// Chart reading means providing a signal. A member uploads a chart screenshot; a vision model
+// reads it and the answer is a signal block: pair, direction, entry zone, stop, targets,
+// invalidation, risk note. Entry/stop/target numbers come only from our own market data
+// (market_state, ATR based), never invented from the picture. It creates no executions or trades.
 // The image is used for the one request and is NOT stored. Only the text read is saved.
 import { dbHeaders, env, userFromJwt } from '../_auth.js'
 import { askVision, aiEndpoint } from '../_ai.js'
@@ -23,11 +24,17 @@ function imageKind(bytes: Buffer): 'png' | 'jpeg' | 'webp' | null {
   return null
 }
 
-const PROMPT = () => `Describe this trading chart screenshot. Report only what is visible on it. No opinions, no advice, no predictions, no entry, stop loss or take profit prices.
+const PROMPT = () => `Read this trading chart screenshot and give a signal. Report only what is visible on it; do not invent prices you cannot see on the axis.
 Read the pair and timeframe from the chart labels. Use "unknown" if they are not shown.
+Direction is BUY, SELL, or NO TRADE when the visible structure gives no clean setup. If NO TRADE, state the trigger that would make it a trade.
 
 Return ONLY this JSON object, no other text:
-{"symbol":"pair shown, like EURUSD, or unknown","timeframe":"like H1, or unknown","visible_trend":"up" or "down" or "sideways" or "unclear","candles":"what the last visible candles do, in plain words","swing_points":"the visible highs and lows and where they are, in plain words","visible_levels":"horizontal price areas visible on the chart, in plain words","possible_setup":"buy" or "sell" or "none","setup_condition":"the visible condition that makes it a possible buy or sell, or 'none'","not_visible":"what this chart does not show"}` + ""
+{"symbol":"pair shown, like EURUSD, or unknown","timeframe":"like H1, or unknown","visible_trend":"up" or "down" or "sideways" or "unclear","candles":"what the last visible candles do, in plain words","swing_points":"the visible highs and lows and where they are, in plain words","visible_levels":"horizontal price areas visible on the chart, in plain words","direction":"BUY" or "SELL" or "NO TRADE","entry_zone":"visible price area where entry makes sense, or 'none'","invalidation":"visible level or condition that kills the idea","trigger":"if NO TRADE, what must happen to make it a trade, else 'none'","risk_note":"one plain risk line for this setup","reasoning":"brief reasoning from the visible structure"}` + ""
+
+function sideOf(read: Record<string, unknown>): 'BUY' | 'SELL' | 'NO TRADE' {
+  const d = String(read.direction ?? read.possible_setup ?? '').toUpperCase()
+  return d === 'BUY' || d === 'SELL' ? d : 'NO TRADE'
+}
 
 export default async function handler(req: Req, res: Res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only.' })
@@ -77,7 +84,7 @@ export default async function handler(req: Req, res: Res) {
       const mk = (await (await fetch(`${sb}/rest/v1/market_state?symbol=eq.${symbol}&select=trend,price,ema50,atr,updated_at`, { headers: h })).json()) as Record<string, unknown>[]
       const row = mk[0]
       ref = row ? `${symbol} last price ${row.price}, EMA50 ${row.ema50}, ATR ${row.atr} (as of ${row.updated_at}).` : `No live market data for ${symbol} is available right now.`
-      const side = String(read.possible_setup ?? '').toLowerCase()
+      const side = String(read.direction ?? '').toLowerCase()
       const p = Number(row?.price), a = Number(row?.atr)
       if (row && (side === 'buy' || side === 'sell') && p > 0 && a > 0) {
         // levels come from OUR live price and ATR, never from the picture. Stop 1.5 ATR, targets at 1.5R and 3R.
@@ -89,14 +96,27 @@ export default async function handler(req: Req, res: Res) {
           stop_loss: Number((p - d * risk).toFixed(5)),
           take_profit_1: Number((p + d * 1.5 * risk).toFixed(5)),
           take_profit_2: Number((p + d * 3 * risk).toFixed(5)),
-          basis: 'Calculated from our live price and ATR, not read from the picture. Untested. Not a signal.',
+          basis: 'Calculated from our live price and ATR, not read from the picture. Untested signal.',
         }
       }
     }
 
+    const direction = sideOf(read)
+    const signal = {
+      pair: symbol, timeframe: timeframe ?? '?', direction,
+      entry_zone: setup ? String(setup.entry) : String(read.entry_zone ?? 'none'),
+      stop_loss: setup ? setup.stop_loss : null,
+      tp1: setup ? setup.take_profit_1 : null,
+      tp2: setup ? setup.take_profit_2 : null,
+      invalidation: String(read.invalidation ?? ''),
+      trigger: direction === 'NO TRADE' ? String(read.trigger ?? '') : null,
+      risk_note: String(read.risk_note ?? 'Risk 1 percent, never above 2 percent.'),
+      reasoning: String(read.reasoning ?? ''),
+    }
+
     // save the text read only, never the image
     await fetch(`${sb}/rest/v1/chart_reads`, { method: 'POST', headers: h, body: JSON.stringify({ user_id: user.id, symbol, timeframe: timeframe ?? '?', read }) })
-    return res.status(200).json({ ok: true, symbol, timeframe: timeframe ?? '?', reference: ref, read, setup, disclaimer: 'Describes what is on the chart. A possible setup is not a signal and has not been tested.' })
+    return res.status(200).json({ ok: true, symbol, timeframe: timeframe ?? '?', reference: ref, read, setup, signal, disclaimer: 'Signal read from your chart with levels from our live data. Untested: risk 1 percent, never above 2 percent.' })
   } catch (e) {
     return res.status(500).json({ error: `The server hit an error: ${(e as Error).message}` })
   }
