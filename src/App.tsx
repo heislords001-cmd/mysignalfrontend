@@ -76,7 +76,7 @@ function Shell({ session }: { session: Session }) {
       <div className="app">
         <div className="bar"><Brand /><div className="row" style={{ gap: 8 }}><ThemeToggle /><button className="btn sm" onClick={() => supabase.auth.signOut()}><Icon n="out" />Sign out</button></div></div>
         {tab === 'home' && (pane.home === 'b' ? <Signals access={access} goPlan={() => setTab('pro')} /> : <Home uid={profile.id} admin={admin} access={access} goPlan={() => setTab('pro')} goResults={goResults} goJournal={goJournal} />)}
-        {tab === 'chart' && (pane.chart === 'b' ? <div className="page"><News /></div> : <ChartTab uid={profile.id} />)}
+        {tab === 'chart' && (pane.chart === 'b' ? <div className="page"><News /></div> : <ChartTab uid={profile.id} admin={admin} />)}
         {tab === 'bot' && (pane.bot === 'b' ? <Ea /> : <Bot uid={profile.id} admin={admin} botAccess={botAccess} goPlan={() => setTab('pro')} />)}
         {tab === 'pro' && <Profile key={profileTab} initialTab={profileTab} profile={profile} sub={sub} botAccess={botAccess} refresh={refresh} paymentsOn={paymentsOn} setPaymentsOn={setPaymentsOn} />}
         <footer><a className="site-tag" href="https://44thstudio.my.id" target="_blank" rel="noopener noreferrer">Built by 44th_being · 44TH-STUDIO INC</a></footer>

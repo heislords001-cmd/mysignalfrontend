@@ -8,6 +8,8 @@ type Read = {
 }
 type Setup = { side: string; entry: number; stop_loss: number; take_profit_1: number; take_profit_2: number; basis: string }
 type Saved = { id: number; symbol: string; timeframe: string; read: Read; created_at: string }
+// Owner-only Agent 44 queue entry (same owner-command endpoint as Profile > Ziggy).
+type Command44 = { id?: string; number: number; title: string; state: string; url: string; created_at: string; comments: number; answer?: string; image_url?: string }
 
 const TREND: Record<string, string> = { up: 'ok', down: 'neg', sideways: 'mu', unclear: 'mu' }
 
@@ -32,7 +34,39 @@ async function toJpeg(file: File): Promise<string> {
   }
 }
 
-export default function ChartTab({ uid }: { uid: string }) {
+// The preview is 1600px for the vision model; Agent 44's queue caps images at 900 KB,
+// so shrink a copy to max 1280px before queueing (same approach as the owner command box).
+async function shrinkFor44(dataUrl: string): Promise<string> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const i = new Image()
+    i.onload = () => resolve(i)
+    i.onerror = reject
+    i.src = dataUrl
+  })
+  let scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight))
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const c = document.createElement('canvas')
+    c.width = Math.max(1, Math.round(img.naturalWidth * scale))
+    c.height = Math.max(1, Math.round(img.naturalHeight * scale))
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    const out = c.toDataURL('image/jpeg', attempt === 0 ? 0.85 : 0.7)
+    if (out.length < 950_000) return out
+    scale *= 0.75
+  }
+  throw new Error('That chart image is too large even after shrinking. Crop it and try again.')
+}
+
+async function call44(method: 'GET' | 'POST', body?: unknown) {
+  const { data } = await supabase.auth.getSession()
+  const res = await fetch('/api/system?op=owner-command', {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  return { res, out: (await res.json().catch(() => ({}))) as { queued?: boolean; note?: string; error?: string; commands?: Command44[] } }
+}
+
+export default function ChartTab({ uid, admin = false }: { uid: string; admin?: boolean }) {
   const [on, setOn] = useState<boolean | undefined>(undefined)
   const [preview, setPreview] = useState<string>('')
   const [busy, setBusy] = useState(false)
@@ -40,6 +74,11 @@ export default function ChartTab({ uid }: { uid: string }) {
   const [result, setResult] = useState<any>(null)
   const [history, setHistory] = useState<Saved[]>([])
   const [openId, setOpenId] = useState<number | null>(null)
+  const [note44, setNote44] = useState('')
+  const [sending44, setSending44] = useState(false)
+  const [msg44, setMsg44] = useState('')
+  const [err44, setErr44] = useState('')
+  const [queue44, setQueue44] = useState<Command44[] | null>(null)
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
 
@@ -56,6 +95,41 @@ export default function ChartTab({ uid }: { uid: string }) {
     loadHistory()
   }, [uid, loadHistory])
 
+  // Agent 44 chart reads: same queue as Profile > Ziggy, filtered to chart commands.
+  const loadQueue44 = useCallback(async () => {
+    if (!admin) return
+    const { out } = await call44('GET')
+    setQueue44((out.commands ?? []).filter((c) => c.image_url || /chart/i.test(c.title)))
+  }, [admin])
+
+  useEffect(() => { loadQueue44() }, [loadQueue44])
+
+  // Light polling only while a chart is waiting on Agent 44.
+  const waiting44 = (queue44 ?? []).some((c) => c.state === 'open' && !c.answer)
+  useEffect(() => {
+    if (!admin || !waiting44) return
+    const t = setInterval(loadQueue44, 30000)
+    return () => clearInterval(t)
+  }, [admin, waiting44, loadQueue44])
+
+  const sendTo44 = async () => {
+    if (!preview || sending44) return
+    setSending44(true); setErr44(''); setMsg44('')
+    try {
+      const image = await shrinkFor44(preview)
+      const command = 'Read this chart and give me a signal' + (note44.trim() ? `\nNote: ${note44.trim()}` : '')
+      const { res, out } = await call44('POST', { command, image })
+      if (!res.ok || !out.queued) { setErr44(out.error ?? `Could not queue that for Agent 44 (status ${res.status}).`); return }
+      setMsg44('Queued for Agent 44. He picks it up within about 15 minutes and his signal shows below in Agent 44 reads.')
+      setNote44('')
+      loadQueue44()
+    } catch (e) {
+      setErr44((e as Error).message || 'Could not send that chart to Agent 44. Check your connection and try again.')
+    } finally {
+      setSending44(false)
+    }
+  }
+
   const toggle = async (v: boolean) => {
     setOn(v); setErr('')
     const { data } = await supabase.from('user_settings').select('data').eq('user_id', uid).maybeSingle()
@@ -64,7 +138,7 @@ export default function ChartTab({ uid }: { uid: string }) {
 
   const pick = async (file?: File) => {
     if (!file) return
-    setErr(''); setResult(null)
+    setErr(''); setResult(null); setMsg44(''); setErr44('')
     try { setPreview(await toJpeg(file)) } catch (e) { setPreview(''); setErr((e as Error).message) }
   }
 
@@ -131,18 +205,65 @@ export default function ChartTab({ uid }: { uid: string }) {
             ) : (
               <div>
                 <img className="preview" src={preview} alt="Chart to read" />
+                {admin && (
+                  <input
+                    className="owner-input"
+                    style={{ minHeight: 0 }}
+                    value={note44}
+                    onChange={(e) => setNote44(e.target.value)}
+                    placeholder="Optional note for Agent 44 (e.g. XAUUSD M5, sell or wait?)"
+                    maxLength={500}
+                  />
+                )}
                 <div className="drop-actions">
-                  <button className="btn brown" disabled={busy} onClick={read}>{busy ? 'Reading the chart...' : 'Read this chart'}</button>
-                  <button className="btn" disabled={busy} onClick={() => { setPreview(''); setResult(null) }}>Remove</button>
+                  <button className="btn brown" disabled={busy || sending44} onClick={read}>{busy ? 'Reading the chart...' : 'Read this chart'}</button>
+                  {admin && <button className="btn p" disabled={busy || sending44} onClick={sendTo44}>{sending44 ? 'Sending to Agent 44...' : 'Send to Agent 44'}</button>}
+                  <button className="btn" disabled={busy || sending44} onClick={() => { setPreview(''); setResult(null); setMsg44(''); setErr44(''); setNote44('') }}>Remove</button>
                 </div>
+                {admin && <p className="mu">Send to Agent 44 queues this chart for him personally. His signal returns below in Agent 44 reads, usually within about 15 minutes.</p>}
+                {msg44 && <p className="ok">{msg44}</p>}
+                {err44 && <p className="err" style={{ wordBreak: 'break-word' }}>{err44}</p>}
               </div>
             )}
             <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
             <input ref={gallery} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
             {err && <p className="err" style={{ wordBreak: 'break-word' }}>{err}</p>}
+            {err && admin && preview && (
+              <div className="drop-actions">
+                <button className="btn p" disabled={sending44} onClick={sendTo44}>{sending44 ? 'Sending to Agent 44...' : 'Send to Agent 44 instead'}</button>
+              </div>
+            )}
           </div>
 
           {result && <ReadCard read={result.read} symbol={result.symbol} timeframe={result.timeframe} reference={result.reference} setup={result.setup} />}
+
+          {admin && (
+            <div className="card">
+              <div className="row"><h3 style={{ margin: 0 }}>Agent 44 reads</h3><button className="btn sm" onClick={loadQueue44}>Refresh</button></div>
+              {queue44 === null && <p className="mu">Loading...</p>}
+              {queue44 !== null && queue44.length === 0 && <p className="mu">No charts sent to Agent 44 yet. Upload a chart above and tap Send to Agent 44.</p>}
+              {queue44?.map((c) => (
+                <div key={c.id ?? c.number} className="owner-row owner-row-block">
+                  <div className="row" style={{ alignItems: 'flex-start' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <span style={{ fontWeight: 500 }}>{c.title}</span>
+                      <div className="mu">{ago(c.created_at)}</div>
+                    </div>
+                    <span className={c.state === 'open' && !c.answer ? 'tg' : 'ok'}>{c.state === 'open' && !c.answer ? 'Queued' : 'Done'}</span>
+                  </div>
+                  {c.image_url && <img src={c.image_url} alt="Chart sent to Agent 44" className="owner-chart-thumb" loading="lazy" />}
+                  {c.answer ? (
+                    <div className="owner-answer">
+                      <div className="mu" style={{ marginBottom: 4 }}>Agent 44 signal</div>
+                      <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.answer}</div>
+                    </div>
+                  ) : (
+                    <p className="mu">Waiting for Agent 44. His signal will show here.</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="card">
             <h3>Your reads</h3>
