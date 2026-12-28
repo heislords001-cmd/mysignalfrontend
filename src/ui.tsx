@@ -17,7 +17,7 @@ export const Icon = ({ n }: { n: IconName }) => <i><svg viewBox="0 0 24 24">{P[n
 export function ThemeToggle() {
   const { theme, toggle } = useTheme()
   const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-  return <button className="btn sm iconbtn" onClick={toggle} aria-label={label} title={label}><Icon n={theme === 'dark' ? 'sun' : 'moon'} /></button>
+  return <button className="btn sm theme-btn" onClick={toggle} aria-label={label} title={label}><Icon n={theme === 'dark' ? 'sun' : 'moon'} />{theme === 'dark' ? 'Light' : 'Dark'}</button>
 }
 export const Brand = () => <div className="brand"><span className="mk"><Icon n="logo" /></span>FX Desk</div>
 
@@ -103,7 +103,7 @@ export function SignalCard({ s, account, plan }: { s: Signal; account?: number; 
   const meta = [s.timeframe, hold, strat, winTxt].filter(Boolean).join(' · ')
   const backtest = s.win_rate != null && s.pf != null ? `${Math.round(s.win_rate * 100)}% wins · PF ${s.pf} · ${s.bt_trades} trades` : ''
   return (
-    <div className="scard" style={expired ? { opacity: 0.55 } : undefined}>
+    <div className={`scard ${s.side}`} style={expired ? { opacity: 0.55 } : undefined}>
       <div className="top">
         <span className="sym">{s.symbol}</span>
         <span className={`badge ${s.side}`}>{s.side}</span>

@@ -302,16 +302,24 @@ function signalText(read: Read): string {
 }
 
 function ReadCard({ read, symbol, timeframe, reference, setup, compact }: { read: Read; symbol: string; timeframe: string; reference: string | null; setup: Setup | null; compact?: boolean }) {
+  const d = (read.direction ?? read.possible_setup ?? '').toUpperCase()
+  const verdict = d === 'BUY' ? 'buy' : d === 'SELL' ? 'sell' : 'wait'
+  const dirLabel = verdict === 'wait' ? 'NO TRADE' : d
   return (
     <div className={`card read-card ${compact ? 'compact' : ''}`}>
-      <div className="row">
-        <div><b>{symbol} · {timeframe}</b></div>
+      <div className="read-head">
+        <span className="sym">{symbol} · {timeframe}</span>
         <span className={`chip ${TREND[read.visible_trend ?? ''] ?? 'mu'}`}>{read.visible_trend ?? 'unclear'}</span>
       </div>
-      <Block title="Last candles" text={read.candles} />
-      <Block title="Swing points" text={read.swing_points} />
-      <Block title="Visible levels" text={read.visible_levels} />
-      <Block title="Signal" text={signalText(read)} />
+      <div className={`verdict ${verdict}`}>
+        <div className="v-dir">{dirLabel}</div>
+        {verdict === 'wait' && read.trigger && read.trigger !== 'none' && <div className="v-line">Wait for {read.trigger}</div>}
+        {verdict !== 'wait' && read.entry_zone && read.entry_zone !== 'none' && <div className="v-line">Entry zone <b>{read.entry_zone}</b></div>}
+        {read.invalidation && <div className="v-line">Invalidation: {read.invalidation}</div>}
+        {read.risk_note && <div className="v-line">{read.risk_note}</div>}
+        {read.reasoning && <div className="v-line">{read.reasoning}</div>}
+        {verdict === 'wait' && !read.trigger && <div className="v-line">{signalText(read)}</div>}
+      </div>
       {setup && (
         <div className="block">
           <div className="label">Signal levels from our live data</div>
@@ -321,11 +329,14 @@ function ReadCard({ read, symbol, timeframe, reference, setup, compact }: { read
             <div className="pill tp"><span className="pl">TAKE PROFIT 1</span><span className="pv">{setup.take_profit_1}</span></div>
             <div className="pill tp"><span className="pl">TAKE PROFIT 2</span><span className="pv">{setup.take_profit_2}</span></div>
           </div>
-          <div className="mu">{setup.basis}</div>
+          <div className="mu" style={{ marginTop: 8 }}>{setup.basis}</div>
         </div>
       )}
+      <Block title="Last candles" text={read.candles} />
+      <Block title="Swing points" text={read.swing_points} />
+      <Block title="Visible levels" text={read.visible_levels} />
       <Block title="Not visible on this chart" text={read.not_visible} />
-      {reference && <Block title="Our live data" text={reference} />}
+      {reference && <div className="live-strip">{reference}</div>}
       <div className="disclaimer">Signal read from your chart, levels from our live data. Untested: risk 1 percent, never above 2 percent.</div>
     </div>
   )
