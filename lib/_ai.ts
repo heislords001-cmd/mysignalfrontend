@@ -14,7 +14,7 @@ export type AiResult = { ok: true; text: string; model: string } | { ok: false; 
 
 const PRESETS: Record<string, { url: string; keyEnv: string; text: string; vision: string }> = {
   nvidia: { url: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', text: 'nvidia/nemotron-3.5-lightning-30b-a3b', vision: 'meta/llama-3.2-11b-vision-instruct' },
-  groq: { url: 'https://api.groq.com/openai/v1', keyEnv: 'GROQ_API_KEY', text: 'llama-3.3-70b-versatile', vision: 'qwen/qwen3.6-27b' },
+  groq: { url: 'https://api.groq.com/openai/v1', keyEnv: 'GROQ_API_KEY', text: 'llama-3.3-70b-versatile', vision: 'qwen/qwen3.8-27b' },
   gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai', keyEnv: 'GEMINI_API_KEY', text: 'gemini-2.5-flash', vision: 'gemini-2.5-flash' },
   mistral: { url: 'https://api.mistral.ai/v1', keyEnv: 'MISTRAL_API_KEY', text: 'mistral-large-latest', vision: 'pixtral-large-latest' },
 }
@@ -52,7 +52,7 @@ async function send(ep: Endpoint, messages: unknown[], maxTokens: number, timeou
     const r = await fetch(ep.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ep.key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(ep.provider==='nvidia' ? { model: ep.model, max_tokens: maxTokens, stream:false, messages } : { model: ep.model, max_tokens: maxTokens, temperature, messages }),
+      body: JSON.stringify(ep.provider==='nvidia' ? { model: ep.model, max_tokens: maxTokens, stream:false, messages } : ep.provider==='groq' ? { model: ep.model, max_completion_tokens: Math.max(maxTokens, 1024), temperature: 0.7, reasoning_effort: 'none', reasoning_format: 'hidden', messages } : { model: ep.model, max_tokens: maxTokens, temperature, messages }),
       signal,
     })
     if (!r.ok) return { ok: false, status: r.status, model: ep.model, detail: (await r.text().catch(() => '')).slice(0, 200) }
@@ -73,7 +73,8 @@ export async function askModel(prompt: string, timeoutMs = 20000): Promise<strin
 }
 
 // Vision candidates across every provider whose key is present in Vercel, fastest first.
-// Groq (qwen3.6-27b, current Groq vision model; llama-4-scout was decommissioned) and
+// Groq qwen/qwen3.8-27b is the current Groq vision model per console.groq.com/docs/vision
+// (checked 2026-12-28; qwen3.6-27b and llama-4-maverick/scout are gone from the model list).
 // Gemini Flash answer in seconds when their keys are set. NVIDIA free vision endpoints
 // 503 under capacity, so several are raced and the FIRST success wins, aborting the rest.
 // The old code awaited all models, so even a fast success waited out the slowest timeout.
@@ -85,7 +86,7 @@ function visionCandidates(): Endpoint[] {
     if (!key) return
     for (const model of models) out.push({ url: `${preset.url}/chat/completions`, key, model, provider })
   }
-  add('groq', [env('GROQ_VISION_MODEL') || 'qwen/qwen3.6-27b', 'meta-llama/llama-4-maverick-17b-128e-instruct'])
+  add('groq', [env('GROQ_VISION_MODEL') || 'qwen/qwen3.8-27b'])
   add('gemini', [env('GEMINI_VISION_MODEL') || 'gemini-2.5-flash'])
   add('nvidia', [...new Set([
     env('AI_VISION_MODEL') || env('NVIDIA_VISION_MODEL') || 'meta/llama-3.2-11b-vision-instruct',
@@ -116,10 +117,12 @@ export async function askVision(prompt: string, dataUrl: string, timeoutMs = 200
     return hit
   } catch (e) {
     const errs = (e as AggregateError).errors as Extract<AiResult, { ok: false }>[] | undefined
-    const first = errs?.find((r) => r.status === 503) ?? errs?.[0]
-    const tried = candidates.map((c) => c.model).join(', ')
+    const list = (errs ?? []).filter(Boolean)
+    const summary = list.map((r) => `${r.model} [${r.status ?? 'timeout'}] ${r.detail.replace(/\s+/g, ' ').slice(0, 120)}`).join(' | ')
+    console.error('askVision all providers failed:', summary)
+    const first = list[0]
     return first
-      ? { ...first, detail: `Vision models are temporarily unavailable (tried ${tried}). Try again in a moment, or send the chart to Agent 44.` }
+      ? { ...first, detail: `Vision providers failed: ${summary}. Try again in a moment, or send the chart to Agent 44.` }
       : { ok: false, status: null, model: '', detail: 'Vision models are temporarily unavailable. Try again in a moment.' }
   }
 }
