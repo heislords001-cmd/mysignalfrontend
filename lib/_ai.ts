@@ -73,14 +73,15 @@ export async function askVision(prompt: string, dataUrl: string, timeoutMs = 400
   const ep = aiEndpoint('vision')
   if (!ep) return { ok: false, status: null, model: '', detail: 'No AI provider is set up. Add AI_PROVIDER and its key in Vercel.' }
   const messages = [{ role: 'user', content: [{ type: 'text', text: prompt }, imagePart(ep.provider, dataUrl)] }]
-  const first = await send(ep, messages, 700, timeoutMs)
-  if (first.ok || ep.provider !== 'nvidia') return first
-  for (const model of ['meta/llama-3.2-90b-vision-instruct', 'meta/llama-3.2-11b-vision-instruct', 'google/gemma-4-31b-it', 'minimaxai/minimax-m3.1-flash', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning']) {
-    if (model === ep.model) continue
-    const r = await send({ ...ep, model }, messages, 700, timeoutMs)
-    if (r.ok) return r
-  }
-  return { ...first, detail: 'Vision models are temporarily unavailable. Try again in a moment.' }
+  if (ep.provider !== 'nvidia') return send(ep, messages, 500, timeoutMs)
+  // Race fast vision models in parallel. Sequential 40s fallbacks exceeded the 60s function limit and returned 503.
+  const models = [...new Set([ep.model, 'meta/llama-3.2-11b-vision-instruct', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'meta/llama-3.2-90b-vision-instruct'])]
+  const cap = Math.min(timeoutMs, 25000)
+  const results = await Promise.all(models.map(model => send({ ...ep, model }, messages, 500, cap)))
+  const hit = results.find(r => r.ok)
+  if (hit) return hit
+  const first = results[0]
+  return first.ok ? first : { ...first, detail: 'Vision models are temporarily unavailable. Try again in a moment.' }
 }
 
 // Instant owner-agent chat: NVIDIA only (build.nvidia.com key), full history in, one reply out.
