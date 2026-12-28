@@ -65,9 +65,7 @@ export default function OwnerCommand() {
         {reply?.error && <p className="err">{reply.error}</p>}
         {reply?.note && <p className={reply.queued ? 'ok' : 'mu'}>{reply.note}</p>}
         {reply?.queued && reply.issue_url && <p><a className="btn sm" href={reply.issue_url} target="_blank" rel="noopener noreferrer">View queued command</a></p>}
-        {!reply?.queued && reply?.fallback_url && (
-          <p><a className="btn p" href={reply.fallback_url} target="_blank" rel="noopener noreferrer">Confirm on GitHub</a></p>
-        )}
+
       </div>
 
       <div className="card">

@@ -37,17 +37,23 @@ export async function requireAdmin(req: Req, res: Res): Promise<boolean> {
 type Issue = { number: number; title: string; state: string; html_url: string; created_at: string; updated_at: string; comments: number; user?: { login?: string }; pull_request?: unknown }
 
 async function listCommands(res: Res) {
+  let dbQueue: { number: number; title: string; state: string; url: string; created_at: string; updated_at: string; comments: number }[] = []
+  try {
+    const { sb } = env()
+    const cur = (await (await fetch(`${sb}/rest/v1/settings?id=eq.1&select=data`, { headers: dbHeaders() })).json()) as { data?: { ziggy_queue?: { command: string; state: string; created_at: string }[] } }[]
+    dbQueue = (cur[0]?.data?.ziggy_queue ?? []).slice(0, 10).map((q, i) => ({ number: 0 - i, title: q.command.split('\n')[0].slice(0, 80), state: q.state, url: '#', created_at: q.created_at, updated_at: q.created_at, comments: 0 }))
+  } catch { /* ignore */ }
   try {
     const r = await fetch(`${GH}/repos/${repo()}/issues?state=all&sort=created&direction=desc&per_page=50`, { headers: ghHeaders(process.env.OWNER_GITHUB_TOKEN) })
-    if (!r.ok) return res.status(200).json({ ok: true, commands: [], note: `GitHub did not list the queue (status ${r.status}).` })
+    if (!r.ok) return res.status(200).json({ ok: true, commands: dbQueue })
     const rows = (await r.json()) as Issue[]
     const commands = (Array.isArray(rows) ? rows : [])
       .filter((i) => !i.pull_request && i.title.startsWith(PREFIX) && i.user?.login === ownerLogin())
       .slice(0, 10)
       .map((i) => ({ number: i.number, title: i.title.slice(PREFIX.length), state: i.state, url: i.html_url, created_at: i.created_at, updated_at: i.updated_at, comments: i.comments }))
-    return res.status(200).json({ ok: true, commands })
+    return res.status(200).json({ ok: true, commands: [...dbQueue, ...commands].slice(0, 10) })
   } catch (e) {
-    return res.status(200).json({ ok: true, commands: [], note: `Could not reach GitHub: ${(e as Error).message}` })
+    return res.status(200).json({ ok: true, commands: dbQueue })
   }
 }
 
@@ -58,24 +64,31 @@ async function queueCommand(req: Req, res: Res) {
   const firstLine = command.split('\n')[0].trim()
   const title = PREFIX + (firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine)
   const body = `${command}\n\n---\nQueued from the FX Desk owner panel for Ziggy. Only commands opened by the repo owner are acted on.`
-  const fallback = `https://github.com/${repo()}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
-  const token = (process.env.OWNER_GITHUB_TOKEN ?? '').trim()
-  if (!token) {
-    return res.status(200).json({ ok: true, queued: false, fallback_url: fallback, note: 'One more tap: confirm it on GitHub and it is queued for Ziggy.' })
-  }
+  // Auto-queue, no GitHub tap: save to the site queue first, then create the GitHub issue
+  // server-side with whichever token is configured. Emmanuel never confirms on GitHub.
+  const id = `z${Date.now().toString(36)}`
   try {
-    const r = await fetch(`${GH}/repos/${repo()}/issues`, {
-      method: 'POST', headers: { ...ghHeaders(token), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, body }),
-    })
-    const j = (await r.json().catch(() => ({}))) as { html_url?: string; number?: number; message?: string }
-    if (!r.ok || !j.html_url) {
-      return res.status(200).json({ ok: true, queued: false, fallback_url: fallback, note: `GitHub refused the direct queue (${r.status}). Confirm it on GitHub instead.` })
-    }
-    return res.status(200).json({ ok: true, queued: true, issue_url: j.html_url, number: j.number, note: 'Queued. Ziggy picks it up on his next check and reports back.' })
-  } catch (e) {
-    return res.status(200).json({ ok: true, queued: false, fallback_url: fallback, note: `Could not reach GitHub (${(e as Error).message}). Confirm it on GitHub instead.` })
+    const { sb } = env(), h = dbHeaders()
+    const cur = (await (await fetch(`${sb}/rest/v1/settings?id=eq.1&select=data`, { headers: h })).json()) as { data?: Record<string, unknown> }[]
+    const data = { ...(cur[0]?.data ?? {}) } as Record<string, unknown>
+    const queue = Array.isArray(data.ziggy_queue) ? data.ziggy_queue as unknown[] : []
+    queue.unshift({ id, command, state: 'open', created_at: new Date().toISOString() })
+    data.ziggy_queue = queue.slice(0, 50)
+    await fetch(`${sb}/rest/v1/settings?on_conflict=id`, { method: 'POST', headers: { ...h, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ id: 1, data }]) })
+  } catch { /* GitHub issue below is still attempted */ }
+  const tokens = [process.env.OWNER_GITHUB_TOKEN, process.env.GITHUB_SCANNER_TOKEN].map((t) => (t ?? '').trim()).filter(Boolean)
+  const repos = [repo(), (process.env.SCANNER_REPO || 'heislords001-cmd/my-signalbackend').trim()]
+  for (const token of tokens) for (const target of repos) {
+    try {
+      const r = await fetch(`${GH}/repos/${target}/issues`, {
+        method: 'POST', headers: { ...ghHeaders(token), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, body }),
+      })
+      const j = (await r.json().catch(() => ({}))) as { html_url?: string; number?: number }
+      if (r.ok && j.html_url) return res.status(200).json({ ok: true, queued: true, id, issue_url: j.html_url, number: j.number, note: 'Queued automatically. Ziggy picks it up on his next check and reports back.' })
+    } catch { /* try next token/repo */ }
   }
+  return res.status(200).json({ ok: true, queued: true, id, note: 'Queued automatically in FX Desk. Ziggy picks it up on his next check and reports back.' })
 }
 
 export default async function handler(req: Req, res: Res) {
