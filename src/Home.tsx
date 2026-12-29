@@ -155,7 +155,7 @@ export default function Home({ uid, admin, access, goPlan, goResults, goJournal 
             <div className="fx-ledger-row"><span>Approved today</span><b>{t.filter((s) => s.approved === true).length} of 3 max</b></div>
             {Object.keys(gate).length > 0 && <div className="fx-ledger-row"><span>Cleared probation / suspended</span><b>{Object.values(gate).filter((g) => !g.suspended && (g.streak ?? 0) >= 1).length} / {Object.values(gate).filter((g) => g.suspended).length}</b></div>}
           </div>
-          <p className="mu">Approved signals publish 07:00-17:00 UTC only, max 3 a day, 1 open per pair, and pause around high-impact news. Untested watch setups publish under the same hours and news pause, max 10 a day, 1 open per pair, clearly marked and never auto-traded.</p>
+          <p className="mu">Approved signals publish 07:00-17:00 UTC only, max 3 a day, 1 open per pair. News does not block signals: high-impact events show as a warning only. Untested watch setups publish under the same hours, max 10 a day, 1 open per pair, clearly marked and never auto-traded.</p>
           {bot.last_error && <p className="err">Last error: {bot.last_error}</p>}
         </section>
       )}
