@@ -134,7 +134,7 @@ export default async function handler(req: Req, res: Res) {
 
     // save the text read only, never the image
     await fetch(`${sb}/rest/v1/chart_reads`, { method: 'POST', headers: h, body: JSON.stringify({ user_id: user.id, symbol, timeframe: timeframe ?? '?', read }) })
-    return res.status(200).json({ ok: true, symbol, timeframe: timeframe ?? '?', reference: ref, read, setup, signal, model: ai.model, elapsed_ms, disclaimer: 'Signal read from your chart with levels from our live data. Untested: risk 1 percent, never above 2 percent.' })
+    return res.status(200).json({ ok: true, symbol, timeframe: timeframe ?? '?', reference: ref, read, setup, signal, model: ai.model, fallback_note: ai.note ?? null, elapsed_ms, disclaimer: 'Signal read from your chart with levels from our live data. Untested: risk 1 percent, never above 2 percent.' })
   } catch (e) {
     return res.status(500).json({ error: `The server hit an error: ${(e as Error).message}` })
   }

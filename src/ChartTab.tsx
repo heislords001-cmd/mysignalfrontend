@@ -253,7 +253,7 @@ export default function ChartTab({ uid, admin = false }: { uid: string; admin?: 
             )}
           </section>
 
-          {result && <ReadCard read={result.read} symbol={result.symbol} timeframe={result.timeframe} reference={result.reference} setup={result.setup} model={result.model} elapsedMs={result.elapsed_ms} />}
+          {result && <ReadCard read={result.read} symbol={result.symbol} timeframe={result.timeframe} reference={result.reference} setup={result.setup} model={result.model} elapsedMs={result.elapsed_ms} fallbackNote={result.fallback_note} />}
 
           {admin && (
             <section className="fx-module" aria-label="Agent 44 reads">
@@ -340,7 +340,7 @@ function signalText(read: Read): string {
   return parts.join(' · ')
 }
 
-function ReadCard({ read, symbol, timeframe, reference, setup, compact, model, elapsedMs }: { read: Read; symbol: string; timeframe: string; reference: string | null; setup: Setup | null; compact?: boolean; model?: string; elapsedMs?: number }) {
+function ReadCard({ read, symbol, timeframe, reference, setup, compact, model, elapsedMs, fallbackNote }: { read: Read; symbol: string; timeframe: string; reference: string | null; setup: Setup | null; compact?: boolean; model?: string; elapsedMs?: number; fallbackNote?: string | null }) {
   const d = (read.direction ?? read.possible_setup ?? '').toUpperCase()
   const verdict = d === 'BUY' ? 'buy' : d === 'SELL' ? 'sell' : 'wait'
   const dirLabel = verdict === 'wait' ? 'NO TRADE' : d
@@ -376,7 +376,7 @@ function ReadCard({ read, symbol, timeframe, reference, setup, compact, model, e
       <Block title="Visible levels" text={read.visible_levels} />
       <Block title="Not visible on this chart" text={read.not_visible} />
       {reference && <div className="live-strip">{reference}</div>}
-      {model && <div className="mu" style={{ marginTop: 8 }}>Read by {model}{elapsedMs ? ` in ${(elapsedMs / 1000).toFixed(1)}s` : ''}</div>}
+      {model && <div className="mu" style={{ marginTop: 8 }}>Read by {model}{elapsedMs ? ` in ${(elapsedMs / 1000).toFixed(1)}s` : ''}{fallbackNote ? <><br />{fallbackNote}</> : null}</div>}
       <div className="disclaimer">Signal read from your chart, levels from our live data. Untested: risk 1 percent, never above 2 percent.</div>
     </div>
   )

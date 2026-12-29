@@ -10,7 +10,7 @@
 // NVIDIA_MODEL / NVIDIA_VISION_MODEL still work for NVIDIA. Any failure returns null, so nothing else is blocked.
 
 export type Endpoint = { url: string; key: string; model: string; provider: string }
-export type AiResult = { ok: true; text: string; model: string } | { ok: false; status: number | null; model: string; detail: string }
+export type AiResult = { ok: true; text: string; model: string; note?: string } | { ok: false; status: number | null; model: string; detail: string }
 
 const PRESETS: Record<string, { url: string; keyEnv: string; text: string; vision: string }> = {
   nvidia: { url: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', text: 'nvidia/nemotron-3.5-lightning-30b-a3b', vision: 'meta/llama-3.2-11b-vision-instruct' },
@@ -56,7 +56,10 @@ async function send(ep: Endpoint, messages: unknown[], maxTokens: number, timeou
       // Gemini via Google's OpenAI-compatible endpoint: image_url data URLs are accepted,
       // response_format json_object keeps the chart-read JSON fields parseable, and the
       // token floor leaves room for thinking tokens so content never comes back empty.
-      body: JSON.stringify(ep.provider==='nvidia' ? { model: ep.model, max_tokens: maxTokens, stream:false, messages } : ep.provider==='groq' ? { model: ep.model, max_completion_tokens: Math.max(maxTokens, 1024), temperature: 0.7, reasoning_effort: 'none', reasoning_format: 'hidden', messages } : ep.provider==='gemini' ? { model: ep.model, max_tokens: Math.max(maxTokens, 2048), temperature, response_format: { type: 'json_object' }, messages } : { model: ep.model, max_tokens: maxTokens, temperature, messages }),
+      // reasoning_effort low is required for speed: 3.8 Flash defaults to medium thinking
+      // and timed out at 12s on live chart reads 2026-12-29 (Vercel logs 09:08/09:10 UTC);
+      // minimal is rejected by this model, low is its fastest valid level.
+      body: JSON.stringify(ep.provider==='nvidia' ? { model: ep.model, max_tokens: maxTokens, stream:false, messages } : ep.provider==='groq' ? { model: ep.model, max_completion_tokens: Math.max(maxTokens, 1024), temperature: 0.7, reasoning_effort: 'none', reasoning_format: 'hidden', messages } : ep.provider==='gemini' ? { model: ep.model, max_tokens: Math.max(maxTokens, 2048), temperature, reasoning_effort: 'low', response_format: { type: 'json_object' }, messages } : { model: ep.model, max_tokens: maxTokens, temperature, messages }),
       signal,
     })
     if (!r.ok) return { ok: false, status: r.status, model: ep.model, detail: (await r.text().catch(() => '')).slice(0, 200) }
@@ -103,22 +106,22 @@ function visionCandidates(): Endpoint[] {
   return out
 }
 
-export async function askVision(prompt: string, dataUrl: string, timeoutMs = 20000): Promise<AiResult> {
+export async function askVision(prompt: string, dataUrl: string, timeoutMs = 26000): Promise<AiResult> {
   const candidates = visionCandidates()
   if (!candidates.length) return { ok: false, status: null, model: '', detail: 'No AI provider is set up. Add GEMINI_API_KEY, GROQ_API_KEY or NVIDIA_API_KEY in Vercel.' }
-  const cap = Math.min(timeoutMs, 20000)
+  const cap = Math.min(timeoutMs, 26000)
   const started = Date.now()
   const failures: Extract<AiResult, { ok: false }>[] = []
   const attempt = (ep: Endpoint, budgetMs: number, outer?: AbortSignal) => {
     const messages = [{ role: 'user', content: [{ type: 'text', text: prompt }, imagePart(ep.provider, dataUrl)] }]
     return send(ep, messages, 450, budgetMs, 0.1, outer)
   }
-  // Tier 1: Gemini Flash alone, up to 12s of the budget. It is the main chart brain;
-  // fallbacks only run if it errors or times out.
+  // Tier 1: Gemini Flash alone, up to 18s of the 26s budget (client stops at 30s).
+  // It is the main chart brain; fallbacks only run if it errors or times out.
   const primary = candidates.filter((ep) => ep.provider === 'gemini')
   const fallbacks = candidates.filter((ep) => ep.provider !== 'gemini')
   for (const ep of primary) {
-    const r = await attempt(ep, Math.min(12000, cap))
+    const r = await attempt(ep, Math.min(18000, cap))
     if (r.ok) return r
     const failed = r as Extract<AiResult, { ok: false }>
     failures.push(failed)
@@ -135,6 +138,12 @@ export async function askVision(prompt: string, dataUrl: string, timeoutMs = 200
     try {
       const hit = await Promise.any(attempts)
       ctrl.abort()
+      if (failures.length) {
+        const f = failures[0]
+        let why = f.detail.replace(/\s+/g, ' ').slice(0, 140)
+        try { why = (JSON.parse(f.detail)?.error?.message || why).slice(0, 140) } catch { /* plain text detail */ }
+        return { ...hit, note: `Gemini failed (${f.status ?? 'timeout'}: ${why}), served by fallback.` }
+      }
       return hit
     } catch (e) {
       const errs = (e as AggregateError).errors as Extract<AiResult, { ok: false }>[] | undefined
