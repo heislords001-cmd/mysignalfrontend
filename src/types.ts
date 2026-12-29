@@ -7,8 +7,19 @@ export type Signal = {
   source?: string | null   // 'approved' | 'watch' (untested watch lane)
   ai_note?: string | null
   agreement?: string | null
+  delivery?: Delivery | null   // delivery plan (migration-11): expected pullback, breakeven, partials, hold
   risk_warning?: string | null
   scalp_tp: number | null; runner_sl: number | null   // older signals
+}
+export type Delivery = {
+  v: number; entry_type: string; confluence: number; htf_agreement: string | null; news_nearby: string | null
+  pullback: { mae_med_r: number; mae_p75_r: number; mae_win_med_r: number | null; mae_all_med_r: number | null
+              zone: [number, number]; sample_trades: number; source: string } | null
+  invalidation: number
+  breakeven: { trigger_r: number; price: number; action: string }
+  partials: { label: string; price: number; r: number | null; close_pct: number }[]
+  hold: { median_min: number | null; p75_min: number | null; max_min: number }
+  validity_min: number
 }
 export type StratStat = { symbol: string; timeframe: string; strategy: string; enabled: boolean; trades: number; win_rate: number; pf: number; test_pf: number; test_n: number; updated_at: string }
 export type ScannerState = { running: boolean; heartbeat: string | null; last_error: string | null; approved: number | null; combos: number | null; note: string | null }

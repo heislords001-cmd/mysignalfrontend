@@ -53,6 +53,12 @@ export function signalText(s: Signal): string {
     `TAKE PROFIT 1: ${s.tp1 ?? '-'}`,
   ]
   if (s.tp2 != null) lines.push(`TAKE PROFIT 2: ${s.tp2}`)
+  const d = s.delivery
+  if (d?.pullback) lines.push(`Expected pullback: ${d.pullback.zone[0]}-${d.pullback.zone[1]} (winning trades typically pull back ${d.pullback.mae_med_r}R, 1 in 4 go ${d.pullback.mae_p75_r}R; ${d.pullback.source})`)
+  if (d) lines.push(`Invalidation: ${d.invalidation} · Breakeven: ${d.breakeven.action} (${d.breakeven.price}) · Partials: half at TP1, half at TP2`)
+  if (d?.hold.median_min) lines.push(`Typical hold about ${d.hold.median_min}m (3 in 4 done by ${d.hold.p75_min}m, max ${d.hold.max_min}m) · valid ${d.validity_min}m`)
+  if (d && d.confluence > 1) lines.push(`Confluence: ${d.confluence} strategies agree`)
+  if (d?.news_nearby) lines.push(`News nearby (info only): ${d.news_nearby}`)
   if (s.agreement) lines.push(`Timeframes: ${s.agreement}`)
   if (s.risk_warning) lines.push(`Warning: ${s.risk_warning}`)
   if (s.approved === false) lines.push('Status: untested watch - not approved, do not auto-trade')
@@ -138,6 +144,7 @@ export function SignalCard({ s, account, plan }: { s: Signal; account?: number; 
         </div>
         {s.approved === false && <div className="fx-watch-note">Untested watch: not approved, do not auto-trade. For watching and measuring only.</div>}
         {account != null && !s.outcome && <SizeLine s={s} account={account} riskPct={plan ? plan.risk_pct / 100 : undefined} capLot={plan?.lot} />}
+        {s.delivery && <DeliveryPlan s={s} />}
         {s.risk_warning && <div className="warn">Warning: {s.risk_warning}</div>}
         {s.agreement && <div className="meta">Timeframes: {s.agreement}</div>}
         {s.ai_note && <div className="note">{s.ai_note}</div>}
@@ -170,4 +177,29 @@ export function SizeLine({ s, account, riskPct, capLot }: { s: Signal; account: 
   if (!z) return null
   if (!z.ok) return <div className="warn">Too wide for ${account} at the smallest lot: 0.01 lots would risk ${z.minRisk.toFixed(2)} (budget ${z.budget.toFixed(2)}). Skip this one.</div>
   return <div className="sizeline">Your size: <b>{z.lot.toFixed(2)} lots</b> · risks ${z.risk.toFixed(2)} of ${z.budget.toFixed(2)}</div>
+}
+
+// Delivery plan (Emmanuel, 2026-12-29): what to expect after entry on THIS trade.
+// Pullback zone is measured winning-trade MAE from the combo backtest, not a guess.
+export function DeliveryPlan({ s }: { s: Signal }) {
+  const d = s.delivery
+  if (!d) return null
+  const pb = d.pullback
+  const rows: { k: string; v: string }[] = []
+  if (pb) rows.push({ k: 'Expected pullback', v: `${pb.zone[0]} - ${pb.zone[1]}` })
+  rows.push({ k: 'Invalidation', v: String(d.invalidation) })
+  rows.push({ k: 'Breakeven', v: `${d.breakeven.price} at +${d.breakeven.trigger_r}R` })
+  rows.push({ k: 'Partials', v: 'half TP1 · half TP2' })
+  if (d.hold.median_min) rows.push({ k: 'Typical hold', v: `about ${d.hold.median_min}m · 3 in 4 by ${d.hold.p75_min}m` })
+  if (d.confluence > 1) rows.push({ k: 'Confluence', v: `${d.confluence} strategies agree` })
+  if (d.news_nearby) rows.push({ k: 'News nearby', v: `${d.news_nearby} (info only)` })
+  return (
+    <div className="fx-delivery">
+      <div className="fx-delivery-head">Delivery plan · {d.entry_type} entry · valid {d.validity_min}m</div>
+      {rows.map((r) => (
+        <div className="fx-delivery-row" key={r.k}><span>{r.k}</span><span>{r.v}</span></div>
+      ))}
+      {pb && <div className="fx-delivery-note">Winning trades typically pull back {pb.mae_med_r}R first, 1 in 4 go {pb.mae_p75_r}R. {pb.source}. Pullback into the zone is normal, invalidation is the stop.</div>}
+    </div>
+  )
 }
