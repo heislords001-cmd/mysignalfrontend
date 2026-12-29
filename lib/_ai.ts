@@ -15,7 +15,8 @@ export type AiResult = { ok: true; text: string; model: string } | { ok: false; 
 const PRESETS: Record<string, { url: string; keyEnv: string; text: string; vision: string }> = {
   nvidia: { url: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', text: 'nvidia/nemotron-3.5-lightning-30b-a3b', vision: 'meta/llama-3.2-11b-vision-instruct' },
   groq: { url: 'https://api.groq.com/openai/v1', keyEnv: 'GROQ_API_KEY', text: 'llama-3.3-70b-versatile', vision: 'qwen/qwen3.8-27b' },
-  gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai', keyEnv: 'GEMINI_API_KEY', text: 'gemini-2.5-flash', vision: 'gemini-2.5-flash' },
+  // Gemini 3.8 Flash is the current stable Flash model per ai.google.dev/gemini-api/docs/models (checked 2026-12-29).
+  gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai', keyEnv: 'GEMINI_API_KEY', text: 'gemini-3.8-flash', vision: 'gemini-3.8-flash' },
   mistral: { url: 'https://api.mistral.ai/v1', keyEnv: 'MISTRAL_API_KEY', text: 'mistral-large-latest', vision: 'pixtral-large-latest' },
 }
 
@@ -52,7 +53,10 @@ async function send(ep: Endpoint, messages: unknown[], maxTokens: number, timeou
     const r = await fetch(ep.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ep.key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(ep.provider==='nvidia' ? { model: ep.model, max_tokens: maxTokens, stream:false, messages } : ep.provider==='groq' ? { model: ep.model, max_completion_tokens: Math.max(maxTokens, 1024), temperature: 0.7, reasoning_effort: 'none', reasoning_format: 'hidden', messages } : { model: ep.model, max_tokens: maxTokens, temperature, messages }),
+      // Gemini via Google's OpenAI-compatible endpoint: image_url data URLs are accepted,
+      // response_format json_object keeps the chart-read JSON fields parseable, and the
+      // token floor leaves room for thinking tokens so content never comes back empty.
+      body: JSON.stringify(ep.provider==='nvidia' ? { model: ep.model, max_tokens: maxTokens, stream:false, messages } : ep.provider==='groq' ? { model: ep.model, max_completion_tokens: Math.max(maxTokens, 1024), temperature: 0.7, reasoning_effort: 'none', reasoning_format: 'hidden', messages } : ep.provider==='gemini' ? { model: ep.model, max_tokens: Math.max(maxTokens, 2048), temperature, response_format: { type: 'json_object' }, messages } : { model: ep.model, max_tokens: maxTokens, temperature, messages }),
       signal,
     })
     if (!r.ok) return { ok: false, status: r.status, model: ep.model, detail: (await r.text().catch(() => '')).slice(0, 200) }
@@ -72,12 +76,12 @@ export async function askModel(prompt: string, timeoutMs = 20000): Promise<strin
   return r.ok ? r.text.slice(0, 600) : null
 }
 
-// Vision candidates across every provider whose key is present in Vercel, fastest first.
-// Groq qwen/qwen3.8-27b is the current Groq vision model per console.groq.com/docs/vision
-// (checked 2026-12-28; qwen3.6-27b and llama-4-maverick/scout are gone from the model list).
-// Gemini Flash answer in seconds when their keys are set. NVIDIA free vision endpoints
-// 503 under capacity, so several are raced and the FIRST success wins, aborting the rest.
-// The old code awaited all models, so even a fast success waited out the slowest timeout.
+// Vision candidates across every provider whose key is present in Vercel, in priority order.
+// Emmanuel chose Gemini Flash as the main chart brain (2026-12-29): it runs FIRST and alone,
+// so a faster weaker model can never win the race. Only if Gemini fails or times out do the
+// fallbacks race: Groq qwen/qwen3.8-27b (current Groq vision model per console.groq.com/docs/vision,
+// checked 2026-12-28), then NVIDIA free vision endpoints (503 under capacity, several raced,
+// first success wins, aborting the rest).
 function visionCandidates(): Endpoint[] {
   const out: Endpoint[] = []
   const add = (provider: string, models: string[]) => {
@@ -86,8 +90,8 @@ function visionCandidates(): Endpoint[] {
     if (!key) return
     for (const model of models) out.push({ url: `${preset.url}/chat/completions`, key, model, provider })
   }
+  add('gemini', [env('GEMINI_VISION_MODEL') || 'gemini-3.8-flash'])
   add('groq', [env('GROQ_VISION_MODEL') || 'qwen/qwen3.8-27b'])
-  add('gemini', [env('GEMINI_VISION_MODEL') || 'gemini-2.5-flash'])
   add('nvidia', [...new Set([
     env('AI_VISION_MODEL') || env('NVIDIA_VISION_MODEL') || 'meta/llama-3.2-11b-vision-instruct',
     'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
@@ -101,30 +105,48 @@ function visionCandidates(): Endpoint[] {
 
 export async function askVision(prompt: string, dataUrl: string, timeoutMs = 20000): Promise<AiResult> {
   const candidates = visionCandidates()
-  if (!candidates.length) return { ok: false, status: null, model: '', detail: 'No AI provider is set up. Add GROQ_API_KEY, GEMINI_API_KEY or NVIDIA_API_KEY in Vercel.' }
-  const ctrl = new AbortController()
+  if (!candidates.length) return { ok: false, status: null, model: '', detail: 'No AI provider is set up. Add GEMINI_API_KEY, GROQ_API_KEY or NVIDIA_API_KEY in Vercel.' }
   const cap = Math.min(timeoutMs, 20000)
-  const attempts = candidates.map((ep) => {
+  const started = Date.now()
+  const failures: Extract<AiResult, { ok: false }>[] = []
+  const attempt = (ep: Endpoint, budgetMs: number, outer?: AbortSignal) => {
     const messages = [{ role: 'user', content: [{ type: 'text', text: prompt }, imagePart(ep.provider, dataUrl)] }]
-    return send(ep, messages, 450, cap, 0.1, ctrl.signal).then((r) => {
+    return send(ep, messages, 450, budgetMs, 0.1, outer)
+  }
+  // Tier 1: Gemini Flash alone, up to 12s of the budget. It is the main chart brain;
+  // fallbacks only run if it errors or times out.
+  const primary = candidates.filter((ep) => ep.provider === 'gemini')
+  const fallbacks = candidates.filter((ep) => ep.provider !== 'gemini')
+  for (const ep of primary) {
+    const r = await attempt(ep, Math.min(12000, cap))
+    if (r.ok) return r
+    const failed = r as Extract<AiResult, { ok: false }>
+    failures.push(failed)
+    console.error(`askVision primary ${ep.model} failed [${failed.status ?? 'timeout'}]: ${failed.detail.slice(0, 160)}`)
+  }
+  // Tier 2: Groq then NVIDIA raced first-success-wins with whatever budget remains.
+  const remaining = cap - (Date.now() - started)
+  if (fallbacks.length && remaining > 500) {
+    const ctrl = new AbortController()
+    const attempts = fallbacks.map((ep) => attempt(ep, remaining, ctrl.signal).then((r) => {
       if (!r.ok) throw r
       return r
-    })
-  })
-  try {
-    const hit = await Promise.any(attempts)
-    ctrl.abort()
-    return hit
-  } catch (e) {
-    const errs = (e as AggregateError).errors as Extract<AiResult, { ok: false }>[] | undefined
-    const list = (errs ?? []).filter(Boolean)
-    const summary = list.map((r) => `${r.model} [${r.status ?? 'timeout'}] ${r.detail.replace(/\s+/g, ' ').slice(0, 120)}`).join(' | ')
-    console.error('askVision all providers failed:', summary)
-    const first = list[0]
-    return first
-      ? { ...first, detail: `Vision providers failed: ${summary}. Try again in a moment, or send the chart to Agent 44.` }
-      : { ok: false, status: null, model: '', detail: 'Vision models are temporarily unavailable. Try again in a moment.' }
+    }))
+    try {
+      const hit = await Promise.any(attempts)
+      ctrl.abort()
+      return hit
+    } catch (e) {
+      const errs = (e as AggregateError).errors as Extract<AiResult, { ok: false }>[] | undefined
+      failures.push(...(errs ?? []).filter(Boolean))
+    }
   }
+  const summary = failures.map((r) => `${r.model} [${r.status ?? 'timeout'}] ${r.detail.replace(/\s+/g, ' ').slice(0, 120)}`).join(' | ')
+  console.error('askVision all providers failed:', summary)
+  const first = failures[0]
+  return first
+    ? { ...first, detail: `Vision providers failed: ${summary}. Try again in a moment, or send the chart to Agent 44.` }
+    : { ok: false, status: null, model: '', detail: 'Vision models are temporarily unavailable. Try again in a moment.' }
 }
 
 // Instant owner-agent chat: NVIDIA only (build.nvidia.com key), full history in, one reply out.
