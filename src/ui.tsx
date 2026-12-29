@@ -122,11 +122,13 @@ export function SignalCard({ s, account, plan }: { s: Signal; account?: number; 
         <div className="fx-proof-sub">Signal delivery{s.timeframe ? ` · ${s.timeframe}` : ''} · {day(s.created_at)}</div></div>
         <CopyButton text={signalText(s)} />
       </div>
-      <div className="fx-proof-sym">{s.symbol}</div>
-      <div className="fx-proof-dir">
-        <span className={`fx-proof-pill ${s.side}`}>{String(s.side).toUpperCase()}</span>
-        <span className="fx-proof-status">{status.c === 'live' && <span className="dot2" />}{statusText}</span>
-        {s.outcome && <span className={`fx-proof-result ${r >= 0 ? 'ok' : 'neg'}`}>{r >= 0 ? '+' : ''}{r.toFixed(1)}R</span>}
+      <div className="fx-proof-headrow">
+        <div className="fx-proof-sym">{s.symbol}</div>
+        <div className="fx-proof-dir">
+          <span className={`fx-proof-pill ${s.side}`}>{String(s.side).toUpperCase()}</span>
+          <span className="fx-proof-status">{status.c === 'live' && <span className="dot2" />}{statusText}</span>
+          {s.outcome && <span className={`fx-proof-result ${r >= 0 ? 'ok' : 'neg'}`}>{r >= 0 ? '+' : ''}{r.toFixed(1)}R</span>}
+        </div>
       </div>
       {(meta || s.approved != null) && <div className="fx-proof-meta">{[s.approved === false ? 'Untested watch' : s.approved === true ? 'Passed test' : '', meta].filter(Boolean).join(' · ')}</div>}
       <div className="fx-proof-ledger">
@@ -189,12 +191,12 @@ export function DeliveryPlan({ s }: { s: Signal }) {
   if (d.confluence > 1) rows.push({ k: 'Confluence', v: `${d.confluence} strategies agree` })
   if (d.news_nearby) rows.push({ k: 'News nearby', v: `${d.news_nearby} (info only)` })
   return (
-    <div className="fx-delivery">
-      <div className="fx-delivery-head">Delivery plan: {d.entry_type} entry, valid {d.validity_min}m</div>
+    <details className="fx-delivery">
+      <summary className="fx-delivery-head"><span>Delivery plan</span><small>{d.entry_type} entry · valid {d.validity_min}m</small></summary>
       {rows.map((r) => (
         <div className="fx-delivery-row" key={r.k}><span>{r.k}</span><span>{r.v}</span></div>
       ))}
       {pb && <div className="fx-delivery-note">Winning trades typically pull back {pb.mae_med_r}R first, 1 in 4 go {pb.mae_p75_r}R. {pb.source}. Pullback into the zone is normal, invalidation is the stop.</div>}
-    </div>
+    </details>
   )
 }

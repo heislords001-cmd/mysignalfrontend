@@ -896,34 +896,40 @@ a{color:inherit}
 .fx-delivery-row span:last-child{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere;min-width:0}
 .fx-delivery-note{margin-top:6px;font-size:12px;line-height:1.5;color:var(--mu);overflow-wrap:anywhere}
 
-/* signal delivery = proof card anatomy (Emmanuel lock 2026-12-29): flat, huge symbol,
-   solid direction pill + bold status, hairline ledger, muted label / bold tabular value */
-.fx-proof{background:var(--bg);border:1px solid var(--ln);border-radius:14px;padding:20px 18px 16px;display:grid;gap:0;overflow:hidden}
+/* signal delivery = proof card anatomy, compact phone size (Emmanuel 2026-12-29: too large):
+   flat, symbol + direction on one row, solid pill + bold status, hairline ledger,
+   delivery plan behind a tap so the card fits one phone screen */
+.fx-proof{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:12px 14px 10px;display:grid;gap:0;overflow:hidden}
 :root[data-theme="dark"] .fx-proof{background:#0a0a0a}
-.fx-proof-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--ln)}
-.fx-proof-brand{font-weight:800;font-size:15px;letter-spacing:.01em}
-.fx-proof-sub{color:var(--mu);font-size:13px;margin-top:2px}
-.fx-proof .copy-btn{min-height:36px}
-.fx-proof-sym{font-size:clamp(40px,12vw,54px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:18px 0 12px;overflow-wrap:anywhere}
-.fx-proof-dir{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.fx-proof-pill{font-weight:800;font-size:17px;letter-spacing:.02em;padding:7px 26px;border-radius:999px}
+.fx-proof-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--ln)}
+.fx-proof-brand{font-weight:800;font-size:12px;letter-spacing:.04em;display:inline}
+.fx-proof-sub{color:var(--mu);font-size:11.5px;margin-left:8px;display:inline}
+.fx-proof .copy-btn{min-height:32px;padding:4px 12px;font-size:12px}
+.fx-proof-headrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 2px;min-width:0}
+.fx-proof-sym{font-size:clamp(26px,7.5vw,32px);font-weight:800;letter-spacing:-.02em;line-height:1.05;overflow-wrap:anywhere;min-width:0}
+.fx-proof-dir{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:none}
+.fx-proof-pill{font-weight:800;font-size:13px;letter-spacing:.02em;padding:4px 16px;border-radius:999px}
 .fx-proof-pill.buy{background:var(--buy-solid);color:var(--on-buy)}
 .fx-proof-pill.sell{background:var(--sell-solid);color:var(--on-sell)}
-.fx-proof-status{font-weight:800;font-size:19px;letter-spacing:.01em;display:inline-flex;align-items:center}
-.fx-proof-result{margin-left:auto;font:700 19px var(--mono);font-variant-numeric:tabular-nums}
-.fx-proof-meta{color:var(--mu);font-size:13px;margin-top:12px}
-.fx-proof-ledger{margin-top:14px}
-.fx-proof-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:13px 0;border-bottom:1px solid var(--ln);min-width:0}
-.fx-proof-row span{color:var(--mu);font-size:15px;display:flex;gap:8px;align-items:baseline;flex:none}
-.fx-proof-row span small{font:500 12px var(--mono);color:var(--mu)}
-.fx-proof-row b{font:700 19px var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em;text-align:right;overflow-wrap:anywhere;min-width:0}
+.fx-proof-status{font-weight:800;font-size:14px;letter-spacing:.01em;display:inline-flex;align-items:center}
+.fx-proof-result{font:700 14px var(--mono);font-variant-numeric:tabular-nums}
+.fx-proof-meta{color:var(--mu);font-size:12px;margin-top:5px;overflow-wrap:anywhere}
+.fx-proof-ledger{margin-top:7px}
+.fx-proof-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 0;border-bottom:1px solid var(--ln);min-width:0}
+.fx-proof-row span{color:var(--mu);font-size:13px;display:flex;gap:7px;align-items:baseline;flex:none}
+.fx-proof-row span small{font:500 11px var(--mono);color:var(--mu)}
+.fx-proof-row b{font:700 15.5px var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em;text-align:right;overflow-wrap:anywhere;min-width:0}
 .fx-proof-sl b{color:var(--sell)} .fx-proof-tp b{color:var(--buy)}
-.fx-proof .fx-delivery{margin-top:16px;border:0;border-radius:0;padding:0;background:none}
-.fx-proof .fx-delivery-head{font-size:15px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--tx);margin-bottom:2px}
-.fx-proof .fx-delivery-row{padding:11px 0;border-bottom:1px solid var(--ln);font-size:14px;align-items:baseline}
-.fx-proof .fx-delivery-row span:last-child{font-weight:600;font-size:14.5px}
-.fx-proof .fx-delivery-note{margin-top:12px;font-size:13px}
-.fx-proof-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--mu);font-size:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ln)}
-.fx-proof .sizeline{margin-top:12px}
-
+.fx-proof .fx-delivery{margin-top:2px;border:0;border-radius:0;padding:0;background:none}
+.fx-proof .fx-delivery-head{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 0;font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--tx);margin:0;cursor:pointer;list-style:none}
+.fx-proof .fx-delivery-head::-webkit-details-marker{display:none}
+.fx-proof .fx-delivery-head small{color:var(--mu);font-size:11.5px;font-weight:500}
+.fx-proof .fx-delivery-head::after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.8px solid var(--mu);border-bottom:1.8px solid var(--mu);transform:rotate(45deg);transition:transform .18s ease-out;flex:none}
+.fx-proof .fx-delivery[open] .fx-delivery-head::after{transform:rotate(225deg)}
+.fx-proof .fx-delivery-row{padding:6px 0;border-bottom:1px solid var(--ln);font-size:12.5px;align-items:baseline}
+.fx-proof .fx-delivery-row span:last-child{font-weight:600;font-size:12.5px}
+.fx-proof .fx-delivery-note{margin-top:7px;font-size:11.5px;line-height:1.45}
+.fx-proof-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--mu);font-size:11px;margin-top:8px;padding-top:8px;border-top:1px solid var(--ln)}
+.fx-proof .sizeline{margin-top:8px}
+.fx-proof .warn,.fx-proof .note{margin-top:8px}
 .fx-proof{border-left:1px solid var(--ln)}
