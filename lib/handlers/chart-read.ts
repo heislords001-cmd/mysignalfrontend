@@ -6,7 +6,7 @@ import { freeAccess } from '../_free.js'
 // The image is used for the one request and is NOT stored. Only the text read is saved.
 import { dbHeaders, env, userFromJwt } from '../_auth.js'
 import { askVision, aiEndpoint } from '../_ai.js'
-import { reconcileChartLevels } from '../_chartLevels.js'
+import { reconcileChartLevels, guardChartDirection } from '../_chartLevels.js'
 
 interface Req { method?: string; headers: Record<string, string | undefined>; body?: { image?: string } }
 interface Res { status(c: number): Res; json(b: unknown): void }
@@ -27,10 +27,17 @@ function imageKind(bytes: Buffer): 'png' | 'jpeg' | 'webp' | null {
 
 const PROMPT = () => `Read this trading chart screenshot and give a signal. Report only what is visible on it; do not invent prices you cannot see on the axis.
 Read the pair and timeframe from the chart labels. Use "unknown" if they are not shown.
+
+IGNORE all platform chrome and trade annotations: open position lines, TP/SL lines, order labels like "BUY 0.2" or "-1.20 USD", profit/loss figures, buttons, menus, and the current-price tag. Those lines are NOT support, resistance, or structure. Read the candles and the price axis only.
+
+Weight the MOST RECENT candles highest. The last few candles decide momentum now: a large engulfing candle, a long rejection wick, or a vertical bounce/drop off a swing point is a momentum shift even if the older structure pointed the other way. If recent price broke the last lower high (for a downtrend) or the last higher low (for an uptrend), that is a structure shift; the old trend idea is broken until price proves otherwise. NEVER sell into a strong upward bounce or buy into a strong downward drop just because the older swing points lean that way.
+
+A BUY or SELL needs trend, location, and confirmation aligned: direction with the visible trend (or a confirmed structure shift), entry at a sensible level (support for BUY, resistance for SELL, not mid-range chasing), and a confirmation candle (rejection wick, engulfing, or break-and-retest). A countertrend verdict needs explicit rejection confirmation AT the level; without it, answer NO TRADE and state the trigger. When in doubt, NO TRADE with a clear trigger beats a forced direction.
+
 Direction is BUY, SELL, or NO TRADE when the visible structure gives no clean setup. If NO TRADE, state the trigger that would make it a trade.
 
 Return ONLY this JSON object, no other text:
-{"symbol":"pair shown, like EURUSD, or unknown","timeframe":"like H1, or unknown","visible_trend":"up" or "down" or "sideways" or "unclear","candles":"what the last visible candles do, in plain words","swing_points":"the visible highs and lows and where they are, in plain words","visible_levels":"horizontal price areas visible on the chart, in plain words","direction":"BUY" or "SELL" or "NO TRADE","entry_zone":"visible price area where entry makes sense as numbers only, like 0.65152 - 0.65157, or 'none'","invalidation":"visible price level that kills the idea as a number only, like 0.65162","trigger":"if NO TRADE, what must happen to make it a trade, else 'none'","risk_note":"one plain risk line for this setup","reasoning":"brief reasoning from the visible structure"}` + ""
+{"symbol":"pair shown, like EURUSD, or unknown","timeframe":"like H1, or unknown","visible_trend":"up" or "down" or "sideways" or "unclear","candles":"what the last visible candles do, in plain words, most recent first in importance","recent_momentum":"strong_up" if the last candles push up hard (engulfing/bounce), "strong_down" if they push down hard, else "mixed","structure_shift":"yes if recent price broke the last lower high or higher low against the older trend, else no","confirmation":"the confirmation candle visible for your direction, in plain words, or 'none'","swing_points":"the visible highs and lows and where they are, in plain words","visible_levels":"horizontal price areas visible on the chart from candle structure only, in plain words","nearest_resistance":"nearest resistance above price as numbers only, like 0.65182 - 0.65197, or 'none'","nearest_support":"nearest support below price as numbers only, or 'none'","direction":"BUY" or "SELL" or "NO TRADE","entry_zone":"visible price area where entry makes sense as numbers only, like 0.65152 - 0.65157, or 'none'","invalidation":"visible price level that kills the idea as a number only, like 0.65162","trigger":"if NO TRADE, what must happen to make it a trade, else 'none'","risk_note":"one plain risk line for this setup","reasoning":"brief reasoning from the visible structure, naming the recent momentum"}` + ""
 
 function sideOf(read: Record<string, unknown>): 'BUY' | 'SELL' | 'NO TRADE' {
   const d = String(read.direction ?? read.possible_setup ?? '').toUpperCase()
@@ -89,9 +96,19 @@ export default async function handler(req: Req, res: Res) {
       ref = row ? `${symbol} last price ${row.price}, EMA50 ${row.ema50}, ATR ${row.atr} (as of ${row.updated_at}).` : `No live market data for ${symbol} is available right now.`
       const p = Number(row?.price), a = Number(row?.atr)
       if (row && p > 0 && a > 0) {
+        const decimals = symbol === 'XAUUSD' ? 2 : symbol === 'USDJPY' ? 3 : 5
+        // direction guard first: a verdict fighting recent momentum, countertrend
+        // without confirmation, or far on the wrong side of EMA50 becomes NO TRADE
+        const guard = guardChartDirection(sideOf(read), read, p, Number(row.ema50), a, String(row.trend ?? ''), decimals)
+        if (guard.direction !== sideOf(read)) {
+          read.direction = guard.direction
+          read.trigger = guard.triggerText
+          read.entry_zone = 'none'
+          read.guard_note = guard.guardNote
+          read.reasoning = `${String(read.reasoning ?? '')} ${guard.guardNote}`.trim()
+        }
         // reconcile verdict zone/invalidation (screenshot axis, may be stale) with live
         // price + ATR into one coherent signal; dead/missed ideas become NO TRADE
-        const decimals = symbol === 'XAUUSD' ? 2 : symbol === 'USDJPY' ? 3 : 5
         const rec = reconcileChartLevels(sideOf(read), read.entry_zone, read.invalidation, read.trigger, p, a, decimals)
         read.direction = rec.direction
         read.entry_zone = rec.entryZoneText

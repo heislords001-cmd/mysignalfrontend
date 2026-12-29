@@ -24,6 +24,68 @@ export interface Reconciled {
   triggerText: string | null
 }
 
+// Direction guard: a verdict that fights the most recent momentum is how a SELL got
+// dropped into a vertical bounce (AUDUSD 2026-12-29). Downgrade to NO TRADE with a
+// conditional trigger when:
+// - recent-candle momentum (model-reported, structured) runs against the verdict, or
+// - verdict is countertrend vs the visible trend with no rejection confirmation, or
+// - live price sits far on the wrong side of EMA50 for the verdict (SELL well above
+//   the average / BUY well below it) without aligned momentum, or the scanner trend
+//   label directly opposes the verdict while price is on the trend's side of EMA50.
+export interface GuardResult {
+  direction: 'BUY' | 'SELL' | 'NO TRADE'
+  triggerText: string | null
+  guardNote: string | null
+}
+
+export function guardChartDirection(
+  direction: 'BUY' | 'SELL' | 'NO TRADE',
+  read: Record<string, unknown>,
+  price: number,
+  ema50: number,
+  atr: number,
+  trendLabel: string,
+  decimals: number,
+): GuardResult {
+  const keep: GuardResult = { direction, triggerText: null, guardNote: null }
+  if (direction === 'NO TRADE' || !(price > 0)) return keep
+  const fmt = (n: number) => n.toFixed(decimals)
+  const d = direction === 'BUY' ? 1 : -1
+  const momentum = String(read.recent_momentum ?? '').toLowerCase()
+  const visibleTrend = String(read.visible_trend ?? '').toLowerCase()
+  const confirmation = String(read.confirmation ?? '').trim().toLowerCase()
+  const hasConfirmation = confirmation !== '' && confirmation !== 'none'
+  const momentumAgainst = d === 1 ? momentum === 'strong_down' : momentum === 'strong_up'
+  const momentumAligned = d === 1 ? momentum === 'strong_up' : momentum === 'strong_down'
+  const countertrend = (d === 1 && visibleTrend === 'down') || (d === -1 && visibleTrend === 'up')
+  const extension = ema50 > 0 && atr > 0 ? ((price - ema50) / atr) * d : 0 // >0: price on verdict side of EMA50
+  const trendAgainst = (d === 1 && trendLabel === 'sell') || (d === -1 && trendLabel === 'buy')
+
+  let reason: string | null = null
+  if (momentumAgainst) {
+    reason = `the most recent candles are moving strongly ${d === 1 ? 'down' : 'up'}, against this ${direction.toLowerCase()}`
+  } else if (countertrend && !hasConfirmation) {
+    reason = `this ${direction.toLowerCase()} is countertrend against the visible ${visibleTrend} trend with no rejection confirmation candle`
+  } else if (extension < -1 && !momentumAligned && !hasConfirmation) {
+    reason = `live price ${fmt(price)} sits over 1 ATR on the wrong side of EMA50 ${fmt(ema50)} for a ${direction.toLowerCase()}`
+  } else if (trendAgainst && extension < 0 && !momentumAligned && !hasConfirmation) {
+    reason = `our live trend reads ${trendLabel} with price ${fmt(price)} on that side of EMA50 ${fmt(ema50)}, against this ${direction.toLowerCase()}`
+  }
+  if (!reason) return keep
+
+  // conditional trigger: only reconsider at the opposing level with a rejection close
+  const levelRaw = d === -1 ? read.nearest_resistance : read.nearest_support
+  const levelNums = nums(levelRaw, price)
+  const levelText = levelNums.length >= 2
+    ? `${fmt(Math.min(levelNums[0], levelNums[1]))} - ${fmt(Math.max(levelNums[0], levelNums[1]))}`
+    : levelNums.length === 1 ? fmt(levelNums[0]) : null
+  const rejection = d === -1 ? 'a bearish rejection candle closing back below it' : 'a bullish rejection candle closing back above it'
+  const triggerText = levelText
+    ? `No trade now: ${reason}. Only reconsider a ${direction.toLowerCase()} if price reaches ${levelText} and prints ${rejection}; entering into the current move is chasing.`
+    : `No trade now: ${reason}. Only reconsider a ${direction.toLowerCase()} after momentum stalls at a clear ${d === -1 ? 'resistance' : 'support'} and prints ${rejection}.`
+  return { direction: 'NO TRADE', triggerText, guardNote: `Guard downgraded ${direction} to NO TRADE: ${reason}.` }
+}
+
 function nums(text: unknown, price: number): number[] {
   const found = String(text ?? '').match(/\d+(?:\.\d+)?/g) ?? []
   // keep only numbers plausibly on this pair's axis (guards against misreads)
