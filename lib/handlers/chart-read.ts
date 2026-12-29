@@ -32,16 +32,16 @@ IGNORE all platform chrome and trade annotations: open position lines, TP/SL lin
 
 Weight the MOST RECENT candles highest. The last few candles decide momentum now: a large engulfing candle, a long rejection wick, or a vertical bounce/drop off a swing point is a momentum shift even if the older structure pointed the other way. If recent price broke the last lower high (for a downtrend) or the last higher low (for an uptrend), that is a structure shift; the old trend idea is broken until price proves otherwise. NEVER sell into a strong upward bounce or buy into a strong downward drop just because the older swing points lean that way.
 
-A BUY or SELL needs trend, location, and confirmation aligned: direction with the visible trend (or a confirmed structure shift), entry at a sensible level (support for BUY, resistance for SELL, not mid-range chasing), and a confirmation candle (rejection wick, engulfing, or break-and-retest). A countertrend verdict needs explicit rejection confirmation AT the level; without it, answer NO TRADE and state the trigger. When in doubt, NO TRADE with a clear trigger beats a forced direction.
+A BUY or SELL needs trend, location, and confirmation aligned: direction with the visible trend (or a confirmed structure shift), entry at a sensible level (support for BUY, resistance for SELL, not mid-range chasing), and a confirmation candle (rejection wick, engulfing, or break-and-retest). A countertrend idea still names the level: give the direction and the resistance/support zone where a conditional limit would sit, with the rejection trigger; the server converts it to a waiting limit. NEVER sell into a vertical bounce at market or buy into a vertical drop at market.
 
-Direction is BUY, SELL, or NO TRADE when the visible structure gives no clean setup. If NO TRADE, state the trigger that would make it a trade.
+Direction is BUY or SELL for the best setup bias, ALWAYS with an entry_zone, even when price is extended away from the zone or has not reached it yet: name the pullback/retest zone where entry makes sense, never a chase entry at current price. Reserve NO TRADE only for: invalidation already broken, chart unreadable, no clear level/zone visible, or direction truly mixed with no zone. NO TRADE is the exception, not the default; a conditional setup at a clear level beats bare NO TRADE. If NO TRADE, state the trigger that would make it a trade.
 
 Return ONLY this JSON object, no other text:
-{"symbol":"pair shown, like EURUSD, or unknown","timeframe":"like H1, or unknown","visible_trend":"up" or "down" or "sideways" or "unclear","candles":"what the last visible candles do, in plain words, most recent first in importance","recent_momentum":"strong_up" if the last candles push up hard (engulfing/bounce), "strong_down" if they push down hard, else "mixed","structure_shift":"yes if recent price broke the last lower high or higher low against the older trend, else no","confirmation":"the confirmation candle visible for your direction, in plain words, or 'none'","swing_points":"the visible highs and lows and where they are, in plain words","visible_levels":"horizontal price areas visible on the chart from candle structure only, in plain words","nearest_resistance":"nearest resistance above price as numbers only, like 0.65182 - 0.65197, or 'none'","nearest_support":"nearest support below price as numbers only, or 'none'","direction":"BUY" or "SELL" or "NO TRADE","entry_zone":"visible price area where entry makes sense as numbers only, like 0.65152 - 0.65157, or 'none'","invalidation":"visible price level that kills the idea as a number only, like 0.65162","trigger":"if NO TRADE, what must happen to make it a trade, else 'none'","risk_note":"one plain risk line for this setup","reasoning":"brief reasoning from the visible structure, naming the recent momentum"}` + ""
+{"symbol":"pair shown, like EURUSD, or unknown","timeframe":"like H1, or unknown","visible_trend":"up" or "down" or "sideways" or "unclear","candles":"what the last visible candles do, in plain words, most recent first in importance","recent_momentum":"strong_up" if the last candles push up hard (engulfing/bounce), "strong_down" if they push down hard, else "mixed","structure_shift":"yes if recent price broke the last lower high or higher low against the older trend, else no","confirmation":"the confirmation candle visible for your direction, in plain words, or 'none'","swing_points":"the visible highs and lows and where they are, in plain words","visible_levels":"horizontal price areas visible on the chart from candle structure only, in plain words","nearest_resistance":"nearest resistance above price as numbers only, like 0.65182 - 0.65197, or 'none'","nearest_support":"nearest support below price as numbers only, or 'none'","direction":"BUY" or "SELL" or "NO TRADE","entry_zone":"visible price area where entry makes sense as numbers only, like 0.65152 - 0.65157, or 'none'","invalidation":"visible price level that kills the idea as a number only, like 0.65162","trigger":"what must happen before entry (retest/rejection), or if NO TRADE what would make it a trade, else 'none'","risk_note":"one plain risk line for this setup","reasoning":"brief reasoning from the visible structure, naming the recent momentum"}` + ""
 
-function sideOf(read: Record<string, unknown>): 'BUY' | 'SELL' | 'NO TRADE' {
+function sideOf(read: Record<string, unknown>): 'BUY' | 'SELL' | 'BUY LIMIT' | 'SELL LIMIT' | 'NO TRADE' {
   const d = String(read.direction ?? read.possible_setup ?? '').toUpperCase()
-  return d === 'BUY' || d === 'SELL' ? d : 'NO TRADE'
+  return d === 'BUY' || d === 'SELL' || d === 'BUY LIMIT' || d === 'SELL LIMIT' ? d : 'NO TRADE'
 }
 
 export default async function handler(req: Req, res: Res) {
@@ -103,7 +103,8 @@ export default async function handler(req: Req, res: Res) {
         if (guard.direction !== sideOf(read)) {
           read.direction = guard.direction
           read.trigger = guard.triggerText
-          read.entry_zone = 'none'
+          if (guard.entryZoneText) read.entry_zone = guard.entryZoneText
+          else if (guard.direction === 'NO TRADE') read.entry_zone = 'none'
           read.guard_note = guard.guardNote
           read.reasoning = `${String(read.reasoning ?? '')} ${guard.guardNote}`.trim()
         }
@@ -111,6 +112,8 @@ export default async function handler(req: Req, res: Res) {
         // price + ATR into one coherent signal; dead/missed ideas become NO TRADE
         const rec = reconcileChartLevels(sideOf(read), read.entry_zone, read.invalidation, read.trigger, p, a, decimals)
         read.direction = rec.direction
+        read.order_type = rec.orderType
+        read.waiting = rec.waiting
         read.entry_zone = rec.entryZoneText
         read.invalidation = rec.invalidationText
         read.trigger = rec.triggerText ?? 'none'
@@ -127,7 +130,9 @@ export default async function handler(req: Req, res: Res) {
       tp1: setup ? setup.take_profit_1 : null,
       tp2: setup ? setup.take_profit_2 : null,
       invalidation: String(read.invalidation ?? ''),
-      trigger: direction === 'NO TRADE' ? String(read.trigger ?? '') : null,
+      order_type: String(read.order_type ?? (direction.endsWith('LIMIT') ? 'limit' : direction === 'NO TRADE' ? 'none' : 'market')),
+      waiting: direction.endsWith('LIMIT'),
+      trigger: direction === 'NO TRADE' || direction.endsWith('LIMIT') ? String(read.trigger ?? '') : null,
       risk_note: String(read.risk_note ?? 'Risk 1 percent, never above 2 percent.'),
       reasoning: String(read.reasoning ?? ''),
     }

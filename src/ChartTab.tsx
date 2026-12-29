@@ -4,7 +4,7 @@ import { Icon, ago } from './ui'
 
 type Read = {
   visible_trend?: string; candles?: string; swing_points?: string; visible_levels?: string
-  possible_setup?: string; setup_condition?: string; not_visible?: string; direction?: string; entry_zone?: string; invalidation?: string; trigger?: string; risk_note?: string; reasoning?: string
+  possible_setup?: string; setup_condition?: string; not_visible?: string; direction?: string; order_type?: string; waiting?: boolean; entry_zone?: string; invalidation?: string; trigger?: string; risk_note?: string; reasoning?: string
 }
 type Setup = { side: string; entry: number; stop_loss: number; take_profit_1: number; take_profit_2: number; basis: string }
 type Saved = { id: number; symbol: string; timeframe: string; read: Read; created_at: string }
@@ -331,7 +331,7 @@ export default function ChartTab({ uid, admin = false }: { uid: string; admin?: 
 
 function signalText(read: Read): string {
   const d = (read.direction ?? read.possible_setup ?? '').toUpperCase()
-  if (d !== 'BUY' && d !== 'SELL') return `NO TRADE${read.trigger && read.trigger !== 'none' ? `: wait for ${read.trigger}` : ''}`
+  if (d !== 'BUY' && d !== 'SELL' && d !== 'BUY LIMIT' && d !== 'SELL LIMIT') return `NO TRADE${read.trigger && read.trigger !== 'none' ? `: ${read.trigger}` : ''}`
   const parts = [d]
   if (read.entry_zone && read.entry_zone !== 'none') parts.push(`entry zone ${read.entry_zone}`)
   if (read.invalidation) parts.push(`invalidation ${read.invalidation}`)
@@ -342,8 +342,9 @@ function signalText(read: Read): string {
 
 function ReadCard({ read, symbol, timeframe, reference, setup, compact, model, elapsedMs, fallbackNote }: { read: Read; symbol: string; timeframe: string; reference: string | null; setup: Setup | null; compact?: boolean; model?: string; elapsedMs?: number; fallbackNote?: string | null }) {
   const d = (read.direction ?? read.possible_setup ?? '').toUpperCase()
-  const verdict = d === 'BUY' ? 'buy' : d === 'SELL' ? 'sell' : 'wait'
-  const dirLabel = verdict === 'wait' ? 'NO TRADE' : d
+  const verdict = d.startsWith('BUY') ? 'buy' : d.startsWith('SELL') ? 'sell' : 'wait'
+  const waiting = d.endsWith('LIMIT') || read.waiting === true
+  const dirLabel = verdict === 'wait' ? 'NO TRADE' : waiting && !d.endsWith('LIMIT') ? `${d} LIMIT` : d
   return (
     <div className={`card read-card ${compact ? 'compact' : ''}`}>
       <div className="read-head">
@@ -352,7 +353,8 @@ function ReadCard({ read, symbol, timeframe, reference, setup, compact, model, e
       </div>
       <div className={`verdict ${verdict}`}>
         <div className="v-dir">{dirLabel}</div>
-        {verdict === 'wait' && read.trigger && read.trigger !== 'none' && <div className="v-line">Wait for {read.trigger}</div>}
+        {waiting && <div className="v-line"><b>Waiting for retest</b> - conditional limit, do not chase</div>}
+        {(verdict === 'wait' || waiting) && read.trigger && read.trigger !== 'none' && <div className="v-line">{read.trigger}</div>}
         {verdict !== 'wait' && read.entry_zone && read.entry_zone !== 'none' && <div className="v-line">Entry zone <b>{read.entry_zone}</b></div>}
         {read.invalidation && <div className="v-line">Invalidation: {read.invalidation}</div>}
         {read.risk_note && <div className="v-line">{read.risk_note}</div>}
