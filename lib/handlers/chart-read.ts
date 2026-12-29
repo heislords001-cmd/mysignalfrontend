@@ -6,6 +6,7 @@ import { freeAccess } from '../_free.js'
 // The image is used for the one request and is NOT stored. Only the text read is saved.
 import { dbHeaders, env, userFromJwt } from '../_auth.js'
 import { askVision, aiEndpoint } from '../_ai.js'
+import { reconcileChartLevels } from '../_chartLevels.js'
 
 interface Req { method?: string; headers: Record<string, string | undefined>; body?: { image?: string } }
 interface Res { status(c: number): Res; json(b: unknown): void }
@@ -29,7 +30,7 @@ Read the pair and timeframe from the chart labels. Use "unknown" if they are not
 Direction is BUY, SELL, or NO TRADE when the visible structure gives no clean setup. If NO TRADE, state the trigger that would make it a trade.
 
 Return ONLY this JSON object, no other text:
-{"symbol":"pair shown, like EURUSD, or unknown","timeframe":"like H1, or unknown","visible_trend":"up" or "down" or "sideways" or "unclear","candles":"what the last visible candles do, in plain words","swing_points":"the visible highs and lows and where they are, in plain words","visible_levels":"horizontal price areas visible on the chart, in plain words","direction":"BUY" or "SELL" or "NO TRADE","entry_zone":"visible price area where entry makes sense, or 'none'","invalidation":"visible level or condition that kills the idea","trigger":"if NO TRADE, what must happen to make it a trade, else 'none'","risk_note":"one plain risk line for this setup","reasoning":"brief reasoning from the visible structure"}` + ""
+{"symbol":"pair shown, like EURUSD, or unknown","timeframe":"like H1, or unknown","visible_trend":"up" or "down" or "sideways" or "unclear","candles":"what the last visible candles do, in plain words","swing_points":"the visible highs and lows and where they are, in plain words","visible_levels":"horizontal price areas visible on the chart, in plain words","direction":"BUY" or "SELL" or "NO TRADE","entry_zone":"visible price area where entry makes sense as numbers only, like 0.65152 - 0.65157, or 'none'","invalidation":"visible price level that kills the idea as a number only, like 0.65162","trigger":"if NO TRADE, what must happen to make it a trade, else 'none'","risk_note":"one plain risk line for this setup","reasoning":"brief reasoning from the visible structure"}` + ""
 
 function sideOf(read: Record<string, unknown>): 'BUY' | 'SELL' | 'NO TRADE' {
   const d = String(read.direction ?? read.possible_setup ?? '').toUpperCase()
@@ -86,27 +87,25 @@ export default async function handler(req: Req, res: Res) {
       const mk = (await (await fetch(`${sb}/rest/v1/market_state?symbol=eq.${symbol}&select=trend,price,ema50,atr,updated_at`, { headers: h })).json()) as Record<string, unknown>[]
       const row = mk[0]
       ref = row ? `${symbol} last price ${row.price}, EMA50 ${row.ema50}, ATR ${row.atr} (as of ${row.updated_at}).` : `No live market data for ${symbol} is available right now.`
-      const side = String(read.direction ?? '').toLowerCase()
       const p = Number(row?.price), a = Number(row?.atr)
-      if (row && (side === 'buy' || side === 'sell') && p > 0 && a > 0) {
-        // levels come from OUR live price and ATR, never from the picture. Stop 1.5 ATR, targets at 1.5R and 3R.
-        const d = side === 'buy' ? 1 : -1
-        const risk = 1.5 * a
-        setup = {
-          side,
-          entry: Number(p.toFixed(5)),
-          stop_loss: Number((p - d * risk).toFixed(5)),
-          take_profit_1: Number((p + d * 1.5 * risk).toFixed(5)),
-          take_profit_2: Number((p + d * 3 * risk).toFixed(5)),
-          basis: 'Calculated from our live price and ATR, not read from the picture. Untested signal.',
-        }
+      if (row && p > 0 && a > 0) {
+        // reconcile verdict zone/invalidation (screenshot axis, may be stale) with live
+        // price + ATR into one coherent signal; dead/missed ideas become NO TRADE
+        const decimals = symbol === 'XAUUSD' ? 2 : symbol === 'USDJPY' ? 3 : 5
+        const rec = reconcileChartLevels(sideOf(read), read.entry_zone, read.invalidation, read.trigger, p, a, decimals)
+        read.direction = rec.direction
+        read.entry_zone = rec.entryZoneText
+        read.invalidation = rec.invalidationText
+        read.trigger = rec.triggerText ?? 'none'
+        setup = rec.setup as unknown as Record<string, unknown> | null
       }
     }
 
     const direction = sideOf(read)
     const signal = {
       pair: symbol, timeframe: timeframe ?? '?', direction,
-      entry_zone: setup ? String(setup.entry) : String(read.entry_zone ?? 'none'),
+      entry_zone: String(read.entry_zone ?? 'none'),
+      entry: setup ? setup.entry : null,
       stop_loss: setup ? setup.stop_loss : null,
       tp1: setup ? setup.take_profit_1 : null,
       tp2: setup ? setup.take_profit_2 : null,
