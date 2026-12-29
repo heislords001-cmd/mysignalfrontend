@@ -177,34 +177,42 @@ export default function ChartTab({ uid, admin = false }: { uid: string; admin?: 
   if (on === undefined) return null
 
   return (
-    <div className="chart-tab">
-      <div className="card">
-        <div className="row">
-          <div>
-            <h2 style={{ margin: 0 }}>Chart reading</h2>
-            <div className="mu">Upload a chart and get a written read of it.</div>
-          </div>
-          <label className="sw" style={{ margin: 0 }}><input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} /></label>
+    <div className="chart-tab fx-stack">
+      <div className="fx-page-head fx-chart-head">
+        <div>
+          <h1>Chart</h1>
+          <p className="mu fx-page-sub">Upload a chart, get a signal back: direction, entry, stop, targets.</p>
         </div>
-        {!on && <p className="mu">Switch on to start. It is off until you turn it on, and it never places a trade.</p>}
+        <label className="sw fx-chart-sw" aria-label="Chart reading on or off"><input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} /></label>
       </div>
+      {!on && (
+        <div className="fx-empty fx-empty-lg">
+          <b>Chart reading is off</b>
+          <p>Switch it on above to start. It stays off until you turn it on, and it never places a trade.</p>
+          <button className="btn p" onClick={() => toggle(true)}>Turn chart reading on</button>
+        </div>
+      )}
 
       {on && (
         <>
-          <div className="card drop-card">
+          <section className="fx-workspace" aria-label="Chart workspace">
             {!preview ? (
-              <div className="drop-empty">
-                <div className="drop-icon"><Icon n="camera" /></div>
-                <b>Add a chart</b>
-                <div className="mu">PNG, JPEG, WEBP or a phone photo. Up to 10 reads a day.</div>
-                <div className="drop-actions">
-                  <button className="btn brown" onClick={() => camera.current?.click()}>Take photo</button>
-                  <button className="btn" onClick={() => gallery.current?.click()}>Choose from gallery</button>
+              <div className="fx-drop">
+                <div className="drop-icon fx-drop-icon"><Icon n="camera" /></div>
+                <b className="fx-drop-title">Add a chart</b>
+                <p className="mu">Screenshot, PNG, JPEG, WEBP or a phone photo. Up to 10 instant reads a day.</p>
+                <div className="fx-drop-actions">
+                  <button className="btn p fx-btn-lg" onClick={() => gallery.current?.click()}>Choose from gallery</button>
+                  <button className="btn fx-btn-lg" onClick={() => camera.current?.click()}>Take photo</button>
+                </div>
+                <div className="fx-lane-compare">
+                  <div className="fx-lane fx-lane-instant"><b>Instant signal</b><span>Reads the chart now, in seconds. Verdict first, levels under it.</span></div>
+                  {admin && <div className="fx-lane"><b>Agent 44 deep read</b><span>Queues for him personally. His signal returns below, usually within about 15 minutes.</span></div>}
                 </div>
               </div>
             ) : (
-              <div>
-                <img className="preview" src={preview} alt="Chart to read" />
+              <div className="fx-preview-wrap">
+                <img className="preview fx-preview" src={preview} alt="Chart to read" />
                 {admin && (
                   <input
                     className="owner-input"
@@ -215,12 +223,19 @@ export default function ChartTab({ uid, admin = false }: { uid: string; admin?: 
                     maxLength={500}
                   />
                 )}
-                <div className="drop-actions">
-                  <button className="btn brown" disabled={busy || sending44} onClick={read}>{busy ? 'Reading chart, seconds...' : 'Get instant signal'}</button>
-                  {admin && <button className="btn p" disabled={busy || sending44} onClick={sendTo44}>{sending44 ? 'Sending to Agent 44...' : 'Send to Agent 44 (deep read)'}</button>}
-                  <button className="btn" disabled={busy || sending44} onClick={() => { setPreview(''); setResult(null); setMsg44(''); setErr44(''); setNote44('') }}>Remove</button>
+                <div className="fx-chart-actions">
+                  <button className="btn p fx-btn-lg fx-action-main" disabled={busy || sending44} onClick={read}>
+                    <span>{busy ? 'Reading chart, seconds...' : 'Get instant signal'}</span>
+                    <small>Verdict and levels, right now</small>
+                  </button>
+                  {admin && (
+                    <button className="btn fx-btn-lg fx-action-deep" disabled={busy || sending44} onClick={sendTo44}>
+                      <span>{sending44 ? 'Sending to Agent 44...' : 'Send to Agent 44'}</span>
+                      <small>Deep read, about 15 minutes</small>
+                    </button>
+                  )}
+                  <button className="fx-remove" disabled={busy || sending44} onClick={() => { setPreview(''); setResult(null); setMsg44(''); setErr44(''); setNote44('') }}>Remove chart</button>
                 </div>
-                {admin && <p className="mu">Get instant signal reads the chart now, in seconds. Send to Agent 44 is the deep owner read: it queues for him personally and his signal returns below in Agent 44 reads, usually within about 15 minutes.</p>}
                 {msg44 && <p className="ok">{msg44}</p>}
                 {err44 && <p className="err" style={{ wordBreak: 'break-word' }}>{err44}</p>}
               </div>
@@ -229,61 +244,85 @@ export default function ChartTab({ uid, admin = false }: { uid: string; admin?: 
             <input ref={gallery} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
             {err && <p className="err" style={{ wordBreak: 'break-word' }}>{err}</p>}
             {err && admin && preview && (
-              <div className="drop-actions">
-                <button className="btn p" disabled={sending44} onClick={sendTo44}>{sending44 ? 'Sending to Agent 44...' : 'Send to Agent 44 instead'}</button>
+              <div className="fx-chart-actions">
+                <button className="btn fx-btn-lg fx-action-deep" disabled={sending44} onClick={sendTo44}>
+                  <span>{sending44 ? 'Sending to Agent 44...' : 'Send to Agent 44 instead'}</span>
+                  <small>Deep read, about 15 minutes</small>
+                </button>
               </div>
             )}
-          </div>
+          </section>
 
           {result && <ReadCard read={result.read} symbol={result.symbol} timeframe={result.timeframe} reference={result.reference} setup={result.setup} />}
 
           {admin && (
-            <div className="card">
-              <div className="row"><h3 style={{ margin: 0 }}>Agent 44 reads</h3><button className="btn sm" onClick={loadQueue44}>Refresh</button></div>
+            <section className="fx-module" aria-label="Agent 44 reads">
+              <div className="fx-module-head"><h2>Agent 44 reads</h2><button className="btn sm" onClick={loadQueue44}>Refresh</button></div>
               {queue44 === null && <p className="mu">Loading...</p>}
-              {queue44 !== null && queue44.length === 0 && <p className="mu">No charts sent to Agent 44 yet. Upload a chart above and tap Send to Agent 44.</p>}
-              {queue44?.map((c) => (
-                <div key={c.id ?? c.number} className="owner-row owner-row-block">
-                  <div className="row" style={{ alignItems: 'flex-start' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <span style={{ fontWeight: 500 }}>{c.title}</span>
-                      <div className="mu">{ago(c.created_at)}</div>
+              {queue44 !== null && queue44.length === 0 && (
+                <div className="fx-empty">
+                  <b>No charts sent to Agent 44 yet</b>
+                  <p>Upload a chart above and tap Send to Agent 44. His signal shows here.</p>
+                </div>
+              )}
+              {queue44 !== null && queue44.length > 0 && (
+                <div className="fx-timeline fx-timeline-reads">
+                  {queue44.map((c) => {
+                    const waiting = c.state === 'open' && !c.answer
+                    return (
+                      <div key={c.id ?? c.number} className={`fx-tl-row fx-read-row ${waiting ? 'is-waiting' : 'is-done'}`}>
+                        <span className="fx-tl-node" aria-hidden="true" />
+                        <div className="fx-tl-body">
+                          <div className="fx-read-top">
+                            <span className="fx-read-title">{c.title}</span>
+                            <span className={waiting ? 'tg' : 'ok'}>{waiting ? 'Queued' : 'Done'}</span>
+                          </div>
+                          <div className="mu">{ago(c.created_at)}</div>
+                          {c.image_url && <img src={c.image_url} alt="Chart sent to Agent 44" className="owner-chart-thumb" loading="lazy" />}
+                          {c.answer ? (
+                            <div className="owner-answer">
+                              <div className="mu" style={{ marginBottom: 4 }}>Agent 44 signal</div>
+                              <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.answer}</div>
+                            </div>
+                          ) : (
+                            <p className="mu">Waiting for Agent 44. His signal will show here.</p>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="fx-module" aria-label="Your reads">
+            <div className="fx-module-head"><h2>Your reads</h2><span className="fx-module-tag">Instant lane</span></div>
+            {history.length === 0 && (
+              <div className="fx-empty">
+                <b>No reads yet</b>
+                <p>Your instant chart reads are saved here so you can reopen them.</p>
+              </div>
+            )}
+            <div className="fx-history">
+              {history.map((h) => (
+                <div key={h.id} className={`fx-history-row ${openId === h.id ? 'open' : ''}`}>
+                  <button className="fx-history-head" onClick={() => setOpenId(openId === h.id ? null : h.id)} aria-expanded={openId === h.id}>
+                    <b>{h.symbol} · {h.timeframe}</b>
+                    <span className={`chip ${TREND[h.read.visible_trend ?? ''] ?? 'mu'}`}>{h.read.visible_trend ?? 'unclear'}</span>
+                    <span className="mu">{ago(h.created_at)}</span>
+                    <span className="fx-chev" aria-hidden="true">{openId === h.id ? '⌄' : '›'}</span>
+                  </button>
+                  {openId === h.id && (
+                    <div className="fx-history-body">
+                      <ReadCard read={h.read} symbol={h.symbol} timeframe={h.timeframe} reference={null} setup={null} compact />
+                      <button className="btn sm stop" onClick={() => remove(h.id)}>Delete this read</button>
                     </div>
-                    <span className={c.state === 'open' && !c.answer ? 'tg' : 'ok'}>{c.state === 'open' && !c.answer ? 'Queued' : 'Done'}</span>
-                  </div>
-                  {c.image_url && <img src={c.image_url} alt="Chart sent to Agent 44" className="owner-chart-thumb" loading="lazy" />}
-                  {c.answer ? (
-                    <div className="owner-answer">
-                      <div className="mu" style={{ marginBottom: 4 }}>Agent 44 signal</div>
-                      <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.answer}</div>
-                    </div>
-                  ) : (
-                    <p className="mu">Waiting for Agent 44. His signal will show here.</p>
                   )}
                 </div>
               ))}
             </div>
-          )}
-
-          <div className="card">
-            <h3>Your reads</h3>
-            {history.length === 0 && <p className="mu">No reads yet.</p>}
-            {history.map((h) => (
-              <div key={h.id} className="hist" onClick={() => setOpenId(openId === h.id ? null : h.id)}>
-                <div className="row">
-                  <b>{h.symbol} · {h.timeframe}</b>
-                  <span className={`chip ${TREND[h.read.visible_trend ?? ''] ?? 'mu'}`}>{h.read.visible_trend ?? 'unclear'}</span>
-                  <span className="mu">{ago(h.created_at)}</span>
-                </div>
-                {openId === h.id && (
-                  <div className="ml">
-                    <ReadCard read={h.read} symbol={h.symbol} timeframe={h.timeframe} reference={null} setup={null} compact />
-                    <button className="btn sm stop" onClick={(e) => { e.stopPropagation(); remove(h.id) }}>Delete this read</button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          </section>
         </>
       )}
     </div>
@@ -323,11 +362,11 @@ function ReadCard({ read, symbol, timeframe, reference, setup, compact }: { read
       {setup && (
         <div className="block">
           <div className="label">Signal levels from our live data</div>
-          <div className="pills">
-            <div className="pill entry"><span className="pl">ENTRY</span><span className="pv">{setup.entry}</span></div>
-            <div className="pill sl"><span className="pl">STOP LOSS</span><span className="pv">{setup.stop_loss}</span></div>
-            <div className="pill tp"><span className="pl">TAKE PROFIT 1</span><span className="pv">{setup.take_profit_1}</span></div>
-            <div className="pill tp"><span className="pl">TAKE PROFIT 2</span><span className="pv">{setup.take_profit_2}</span></div>
+          <div className="fx-ladder fx-ladder-card">
+            <div className="fx-rung fx-rung-entry"><span className="fx-rung-label">Entry</span><span className="fx-rung-leader" aria-hidden="true" /><span className="fx-rung-price">{setup.entry}</span></div>
+            <div className="fx-rung fx-rung-sl"><span className="fx-rung-label">Stop loss</span><span className="fx-rung-leader" aria-hidden="true" /><span className="fx-rung-price">{setup.stop_loss}</span></div>
+            <div className="fx-rung fx-rung-tp"><span className="fx-rung-label">Take profit 1</span><span className="fx-rung-leader" aria-hidden="true" /><span className="fx-rung-price">{setup.take_profit_1}</span></div>
+            <div className="fx-rung fx-rung-tp"><span className="fx-rung-label">Take profit 2</span><span className="fx-rung-leader" aria-hidden="true" /><span className="fx-rung-price">{setup.take_profit_2}</span></div>
           </div>
           <div className="mu" style={{ marginTop: 8 }}>{setup.basis}</div>
         </div>

@@ -20,12 +20,12 @@ export default function News() {
   }, [])
   const fmt = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', hour: '2-digit', minute: '2-digit' })
   return (
-    <div className="card">
-      <div className="row"><h2 style={{ margin: 0 }}>Upcoming news</h2><span className="mu" style={{ fontSize: 11 }}>Lagos time</span></div>
+    <section className="fx-module fx-news">
+      <div className="fx-module-head"><h2>Upcoming news</h2><span className="mu" style={{ fontSize: 11 }}>Lagos time</span></div>
       {events === null && <p className="mu">Loading...</p>}
       {events && events.length === 0 && <p className="mu">{note || 'No high or medium impact events in the feed right now.'}</p>}
       {events && events.map((e, i) => (
-        <div key={i} className="news-row">
+        <div key={i} className="news-row fx-news-row">
           <span className={`news-dot ${e.impact === 'High' ? 'hi' : 'med'}`} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div className="news-title">{e.currency} · {e.title}</div>
@@ -33,6 +33,6 @@ export default function News() {
           </div>
         </div>
       ))}
-    </div>
+    </section>
   )
 }

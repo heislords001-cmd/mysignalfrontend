@@ -50,7 +50,7 @@ export function EquityChart({ uid }: { uid: string }) {
   const zero = toY(0)
 
   return (
-    <div className="card">
+    <div className="card fx-equity">
       <div className="row"><h3 style={{ margin: 0 }}>Live analysis</h3><span className={last >= 0 ? 'ok' : 'neg'}>{usd(last)}</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block', margin: '8px 0' }}>
         <line x1={PAD} y1={zero} x2={W - PAD} y2={zero} stroke="var(--ln)" strokeWidth="0.5" strokeDasharray="3,3" />
@@ -531,23 +531,26 @@ export default function Bot({ uid, admin = false, botAccess, goPlan }: { uid: st
   const botLabel = { loading: 'Bot: checking', on: 'Bot on', 'kill-pending': 'Bot stopping: kill switch requested', killed: 'Bot off, kill switch used', off: 'Bot off' }[botState]
   const floating = acct?.floating ?? 0
   return (
-    <>
-      <div className="seg">
+    <div className="fx-stack">
+      <div className="fx-page-head">
+        <div>
+          <h1>Bot</h1>
+          <p className="mu fx-page-sub">Auto-trading for approved signals only. Watch signals never auto-trade.</p>
+        </div>
+        <span className={`fx-module-tag ${on ? 'fx-tag-on' : ''}`}>{on ? 'Bot on' : 'Bot off'}</span>
+      </div>
+      <div className="seg fx-sticky-seg">
         {[['control', 'Control'], ['settings', 'Settings'], ['trades', 'Trades']].map(([k, l]) => (
           <button key={k} className={sec === k ? 'on' : ''} onClick={() => setSec(k as any)}>{l}</button>
         ))}
       </div>
 
       {sec === 'control' && <>
-        <EaPairs />
-        <Mt5Ea />
-        <DerivLink uid={uid} onLink={setLinked} />
-        <ExnessLink uid={uid} />
-      <div className="card">
+      <div className="card fx-bot-hero">
         <div className="row">
           <div>
             <b><span className={`dot ${on ? '' : 'off'}`} />{botLabel}</b>
-            <div className="mu">{linked ? 'Trades on your Deriv demo account: approved signals, and small scalps if you switch scalp mode on.' : 'Connect your Deriv account above first.'}</div>
+            <div className="mu">{linked ? 'Trades on your Deriv demo account: approved signals, and small scalps if you switch scalp mode on.' : 'Connect your Deriv account below first.'}</div>
           </div>
           <button className={`btn ${on ? 'stop' : 'p'}`} disabled={!st || (!linked && !mt5)} onClick={on ? stopBot : startBot}>{on ? 'Stop bot' : 'Start bot'}</button>
           {botNote && <p className="mu">{botNote}</p>}
@@ -563,6 +566,12 @@ export default function Bot({ uid, admin = false, botAccess, goPlan }: { uid: st
               <button className="btn sm stop" onClick={kill}>Close everything</button></p></div>
         )}
       </div>
+      <h2 className="fx-group-head">Account connections</h2>
+        <DerivLink uid={uid} onLink={setLinked} />
+        <ExnessLink uid={uid} />
+      <h2 className="fx-group-head">MT5 expert advisor</h2>
+        <EaPairs />
+        <Mt5Ea />
       {linked && <ResultsCard uid={uid} />}
       {mt5 && <>
         <div className="stats c2">
@@ -591,18 +600,21 @@ export default function Bot({ uid, admin = false, botAccess, goPlan }: { uid: st
       </>}
 
       {sec === 'settings' && linked && <>
+      <h2 className="fx-group-head">Trade settings</h2>
       {linked && <TradeSettings uid={uid} admin={admin} />}
       </>}
       {sec === 'settings' && !linked && <p className="mu">Connect an account in Control first.</p>}
 
       {sec === 'trades' && <>
+      <h2 className="fx-group-head">MT5 trades</h2>
         <Mt5Trades uid={uid} />
       </>}
       {sec === 'trades' && linked && <>
+      <h2 className="fx-group-head">Live and sent trades</h2>
         <LiveTrades uid={uid} />
       {linked && <ExecList uid={uid} />}
       </>}
       {sec === 'trades' && !linked && <p className="mu">Connect an account in Control first.</p>}
-    </>
+    </div>
   )
 }

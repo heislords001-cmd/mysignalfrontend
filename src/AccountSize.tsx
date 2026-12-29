@@ -15,7 +15,7 @@ export default function AccountSize({ uid, current, onSaved, onClose }: { uid: s
     setMsg(''); setCustom(''); onSaved(amount)
   }
   return (
-    <div className="card">
+    <div className="fx-submodule">
       <h3>{current ? 'Change your account size' : 'How big is your account?'}</h3>
       <p className="mu">Your signals are sized to this amount, so each one shows the lot size and the risk for your account.</p>
       <div className="acct-grid">

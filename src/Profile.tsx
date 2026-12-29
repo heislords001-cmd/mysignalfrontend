@@ -280,10 +280,16 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
   const tabs: ['plan' | 'pay' | 'bot' | 'set' | 'api' | 'learn' | 'ziggy', string][] = [['plan', 'Plan'], ...(admin ? [['ziggy', 'Ziggy'] as ['ziggy', string]] : []), ['learn', 'Learn / Journal'], ...(FREE ? [] : [['pay', 'Payments'] as ['pay', string]]), ['bot', 'Bot access'], ['api', 'Signals API'], ...(botAccess ? [['set', 'Settings'] as ['set' | 'api', string]] : [])]
   const online = !!acct?.updated_at && Date.now() - new Date(acct.updated_at).getTime() < 30000
   return (
-    <>
-      <div className="card row"><div><b>{profile.email}</b><div className="mu">{admin ? 'Admin' : 'Member'}</div></div>
-        <span className={activeNow || admin ? 'ok' : 'mu'}>{admin ? 'Full access' : activeAuto ? 'Auto-trading · active' : activeNow ? 'Signals · active' : 'No active plan'}</span></div>
-      <div className="seg">{tabs.map(([k, l]) => <button key={k} className={`btn sm ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="fx-stack">
+      <section className="fx-identity" aria-label="Your account">
+        <div className="fx-identity-main">
+          <span className="fx-identity-label">Profile</span>
+          <b className="fx-identity-email">{profile.email}</b>
+          <span className="mu">{admin ? 'Admin' : 'Member'}{sub && activeNow ? ` · plan active until ${day(sub.expires_at)}` : ''}</span>
+        </div>
+        <span className={`fx-access-pill ${activeNow || admin ? 'on' : ''}`}>{admin ? 'Full access' : activeAuto ? 'Auto-trading active' : activeNow ? 'Signals active' : 'No active plan'}</span>
+      </section>
+      <div className="seg fx-profile-seg">{tabs.map(([k, l]) => <button key={k} className={`btn sm ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
       {msg && <div className="card"><span className="mu">{msg}</span></div>}
       {tab === 'api' && <><ApiAccess /><ApiDocs /></>}
       {tab === 'ziggy' && admin && <OwnerCommand />}
@@ -291,17 +297,30 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
 
       {tab === 'plan' && isAdmin && <div className="card"><b>Payments: {paymentsOn ? 'ON' : 'OFF'}</b><div className="mu" style={{ marginTop: 4 }}>Off: everyone who signs in has free access. On: plans apply. Turning it on keeps every existing account free.</div><button className="btn" style={{ marginTop: 8 }} onClick={flipPayments}>Turn payments {paymentsOn ? 'off' : 'on'}</button>{switchMsg && <div className="mu" style={{ marginTop: 6 }}>{switchMsg}</div>}</div>}
       {tab === 'plan' && FREE && <div className="card"><b>Free access for now</b><div className="mu">Payments are paused. Everyone who signs in has full access.</div></div>}
-      {tab === 'plan' && !FREE && <>
-        {(['signals', 'auto'] as PlanId[]).map((id) => {
-          const mine = activeNow && sub?.plan === id
-          return (
-            <div className={`card${id === 'auto' ? ' feat' : ''}`} key={id}><h3>{PLANS[id].name}{mine && <span className="tg">your plan</span>}</h3>
-              <div className="price">{naira(PLANS[id].price)}<small> / {PLANS[id].days} days</small></div>
-              {mine && sub && <p className="mu">Active until {day(sub.expires_at)}</p>}
-              <p><button className={`btn ${id === 'auto' ? 'brown' : 'p'}`} disabled={id === 'signals' && activeAuto} onClick={() => pay(id)}>{mine ? 'Renew' : id === 'auto' && activeNow ? 'Upgrade' : 'Get access'}</button></p></div>
-          )
-        })}
-        <p className="mu">Paying again adds days to what you have left. Upgrading keeps your remaining days.</p></>}
+      {tab === 'plan' && !FREE && (
+        <section className="fx-module" aria-label="Plans">
+          <div className="fx-module-head"><h2>Plans</h2><span className="fx-module-tag">30 days each</span></div>
+          <div className="fx-plan-ledger">
+            {(['auto', 'signals'] as PlanId[]).map((id) => {
+              const mine = activeNow && sub?.plan === id
+              return (
+                <div className={`fx-plan-row${id === 'auto' ? ' fx-plan-row-auto' : ''}`} key={id}>
+                  <div className="fx-plan-row-top">
+                    <div>
+                      <h3>{PLANS[id].name}{mine && <span className="tg">your plan</span>}</h3>
+                      <p className="mu">{id === 'auto' ? 'Live signals plus auto-trading on your own Deriv account, with loss limits and a kill switch.' : 'Live signals with timeframe, entry, stop and two targets. Every result tracked.'}</p>
+                      {mine && sub && <p className="mu">Active until {day(sub.expires_at)}</p>}
+                    </div>
+                    <div className="fx-plan-price">{naira(PLANS[id].price)}<small> / {PLANS[id].days} days</small></div>
+                  </div>
+                  <button className={`btn fx-btn-lg fx-plan-btn ${id === 'auto' ? 'p' : ''}`} disabled={id === 'signals' && activeAuto} onClick={() => pay(id)}>{mine ? 'Renew' : id === 'auto' && activeNow ? 'Upgrade' : 'Get access'}</button>
+                </div>
+              )
+            })}
+          </div>
+          <p className="mu">Paying again adds days to what you have left. Upgrading keeps your remaining days.</p>
+        </section>
+      )}
 
       {tab === 'pay' && <div className="card"><h3>Payment records</h3>
         {pays.length === 0 ? <p className="mu">No payments yet.</p> : <table><tbody><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Status</th></tr>
@@ -317,7 +336,7 @@ export default function Profile({ profile, sub, botAccess, refresh, paymentsOn, 
           : <><p className="mu">Auto-trading is part of the Signals + Auto-trading plan.</p><button className="btn p" onClick={() => setTab('plan')}>See plans</button></>}</div>}
 
       {tab === 'set' && botAccess && <Settings uid={profile.id} admin={admin} />}
-    </>
+    </div>
   )
 }
 
@@ -338,11 +357,12 @@ function AlertsCard() {
 // Admin Settings: members card first, then the settings.
 function Settings({ uid, admin }: { uid: string; admin: boolean }) {
   return (
-    <>
-      {admin && <Collapse title="Members"><MembersCard /></Collapse>}
-      {admin && <Collapse title="Chart reads"><ChartReads /></Collapse>}
+    <div className="fx-stack">
+      {admin && <><h2 className="fx-group-head">Admin</h2><Collapse title="Members"><MembersCard /></Collapse><Collapse title="Chart reads"><ChartReads /></Collapse></>}
+      <h2 className="fx-group-head">Alerts</h2>
       <AlertsCard />
+      <h2 className="fx-group-head">Bot limits</h2>
       <SettingsBody uid={uid} admin={admin} />
-    </>
+    </div>
   )
 }

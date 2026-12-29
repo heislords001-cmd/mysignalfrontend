@@ -25,13 +25,16 @@ export default function Auth({ mode, back }: { mode: 'in' | 'up'; back: () => vo
     }
   }
   return (
-    <form className="login" onSubmit={submit}>
+    <form className="login fx-auth" onSubmit={submit}>
       <Brand />
-      <h2 style={{ margin: 0 }}>{up ? 'Create your account' : 'Welcome back'}</h2>
+      <div>
+        <h2>{up ? 'Create your account' : 'Welcome back'}</h2>
+        <p className="mu">{up ? 'Signals with entry, stop and targets, Monday to Friday.' : 'Sign in to your signals, chart reads and bot.'}</p>
+      </div>
       <label className="f">Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
       <label className="f">Password<input type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete={up ? 'new-password' : 'current-password'} /></label>
       {msg && <div className={bad ? 'err' : 'mu'}>{msg}</div>}
-      <button className="btn p" type="submit">{up ? 'Create account' : 'Sign in'}</button>
+      <button className="btn p fx-btn-lg" type="submit">{up ? 'Create account' : 'Sign in'}</button>
       <div className="row"><button type="button" className="btn sm" onClick={() => setUp(!up)}>{up ? 'I have an account' : 'Create an account'}</button><button type="button" className="btn sm" onClick={back}>Back</button></div>
     </form>
   )

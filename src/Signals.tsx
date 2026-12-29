@@ -50,30 +50,52 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
   const untestedClosed = tally(closedAll.filter((s) => s.approved === false))
   const fmtR = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}R`
   const empty = { live: 'No live signals right now. New ones appear when a setup forms.', open: 'Nothing open.', closed: 'No finished signals yet. Results appear once signals hit their target or stop.' }
+  const emptyTitle = { live: 'No live signals right now', open: 'Nothing open', closed: 'No finished signals yet' }
   return (
-    <>
-      <div className="shead"><h1>Signals</h1><div className="mu">{live} live now</div></div>
-      <div className="seg2">
-        {(['live', 'open', 'closed'] as Tab[]).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k === 'live' ? 'Live' : k === 'open' ? 'Open/Expired' : 'Closed'} ({byTf.filter(IN[k]).length})</button>)}
+    <div className="fx-stack fx-signals">
+      <div className="fx-page-head">
+        <h1>Signals</h1>
+        <div className="fx-page-head-meta"><b>{live}</b><span>live now</span></div>
       </div>
-      <div className="seg">{['all', 'M5', 'M15', 'H1'].map((k) => <button key={k} className={`btn sm ${tf === k ? 'on' : ''}`} onClick={() => setTf(k)}>{k === 'all' ? 'All timeframes' : k}</button>)}<button className={`btn sm ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested watch' : 'Show untested watch'}</button></div>
-      {!showUntested && <p className="mu">Untested watch signals are hidden. Only approved strategies are shown. Watch means not approved, do not auto-trade.</p>}
+      <div className="fx-filterbar">
+        <div className="seg2">
+          {(['live', 'open', 'closed'] as Tab[]).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k === 'live' ? 'Live' : k === 'open' ? 'Open/Expired' : 'Closed'} ({byTf.filter(IN[k]).length})</button>)}
+        </div>
+        <div className="fx-filter-row">
+          {['all', 'M5', 'M15', 'H1'].map((k) => <button key={k} className={`fx-chip-btn ${tf === k ? 'on' : ''}`} onClick={() => setTf(k)}>{k === 'all' ? 'All timeframes' : k}</button>)}
+        </div>
+      </div>
+      <button className={`fx-watch-toggle ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)} aria-pressed={showUntested}>
+        <span>{showUntested ? 'Untested watch shown' : 'Show untested watch'}</span>
+        <small>{showUntested ? 'Tap to hide. Watch is not approved, do not auto-trade.' : 'Not approved setups, for watching and measuring only.'}</small>
+      </button>
+      {!showUntested && <p className="mu fx-filter-note">Untested watch signals are hidden. Only approved strategies are shown. Watch means not approved, do not auto-trade.</p>}
       <div className="cards">
-        {list.length === 0 && <div className="card"><span className="mu">{empty[tab]}</span></div>}
+        {list.length === 0 && (
+          <div className="fx-empty fx-empty-lg">
+            <b>{emptyTitle[tab]}</b>
+            <p>{empty[tab]}</p>
+            {tf !== 'all' && <button className="btn sm" onClick={() => setTf('all')}>Show all timeframes</button>}
+          </div>
+        )}
         {list.map((s) => <SignalCard key={s.id} s={s} />)}
       </div>
-      <div className="card"><h3>Signal results</h3>
+      <section className="fx-module">
+        <div className="fx-module-head"><h2>Signal results</h2><span className="fx-module-tag">Closed only</span></div>
         {closedAll.length === 0 ? <p className="mu" style={{ margin: 0 }}>No closed signals with a recorded result yet. Results appear once signals hit take profit, stop loss or expiry and the scanner records the outcome.</p> : <>
-          <div className="row"><span className="mu">Tested signals closed</span><b>{testedClosed.n}{testedClosed.n ? ` · ${testedClosed.rate}% wins · ${fmtR(testedClosed.netR)}` : ''}</b></div>
-          <div className="row" style={{ marginTop: 6 }}><span className="mu">Untested watch closed</span><b>{untestedClosed.n}{untestedClosed.n ? ` · ${untestedClosed.rate}% wins · ${fmtR(untestedClosed.netR)}` : ''}</b></div>
+          <div className="fx-ledger">
+            <div className="fx-ledger-row"><span>Tested signals closed</span><b>{testedClosed.n}{testedClosed.n ? ` · ${testedClosed.rate}% wins · ${fmtR(testedClosed.netR)}` : ''}</b></div>
+            <div className="fx-ledger-row"><span>Untested watch closed</span><b>{untestedClosed.n}{untestedClosed.n ? ` · ${untestedClosed.rate}% wins · ${fmtR(untestedClosed.netR)}` : ''}</b></div>
+          </div>
           <p className="mu">Net is in R, the risk multiple per signal. Pips are not stored, so they are not shown. Tested and untested are kept apart on purpose.</p>
-          {byPair.length > 0 && <><h3 className="ml">By pair</h3><table><tbody><tr><th>Pair</th><th>Closed</th><th>Wins</th><th>Net</th></tr>
-            {byPair.map((g) => <tr key={g.k}><td>{g.k}</td><td>{g.n}</td><td>{g.rate}%</td><td>{fmtR(g.netR)}</td></tr>)}</tbody></table></>}
-          {byStrat.length > 0 && <><h3 className="ml">By strategy</h3><table><tbody><tr><th>Strategy</th><th>Closed</th><th>Wins</th><th>Net</th></tr>
-            {byStrat.map((g) => <tr key={g.k}><td>{STRAT[g.k] ?? g.k}</td><td>{g.n}</td><td>{g.rate}%</td><td>{fmtR(g.netR)}</td></tr>)}</tbody></table></>}
+          {byPair.length > 0 && <><h3 className="ml">By pair</h3><div className="fx-table-wrap"><table><tbody><tr><th>Pair</th><th>Closed</th><th>Wins</th><th>Net</th></tr>
+            {byPair.map((g) => <tr key={g.k}><td>{g.k}</td><td>{g.n}</td><td>{g.rate}%</td><td>{fmtR(g.netR)}</td></tr>)}</tbody></table></div></>}
+          {byStrat.length > 0 && <><h3 className="ml">By strategy</h3><div className="fx-table-wrap"><table><tbody><tr><th>Strategy</th><th>Closed</th><th>Wins</th><th>Net</th></tr>
+            {byStrat.map((g) => <tr key={g.k}><td>{STRAT[g.k] ?? g.k}</td><td>{g.n}</td><td>{g.rate}%</td><td>{fmtR(g.netR)}</td></tr>)}</tbody></table></div></>}
         </>}
-      </div>
-      <div className="card"><div className="row"><h3 style={{ margin: 0 }}>How signals are picked</h3><button className="btn sm" onClick={() => setInfo(!info)}>{info ? 'Hide' : 'Show'}</button></div>
+      </section>
+      <section className="fx-module">
+        <div className="row"><h2 style={{ margin: 0 }}>How signals are picked</h2><button className="btn sm" onClick={() => setInfo(!info)}>{info ? 'Hide' : 'Show'}</button></div>
         {info && <>
           <p className="mu">The bot checks every candle close, Monday to Friday, on three timeframes: M5, M15 and H1. Each one has a bigger trend above it (H1, H4 and D1) that must agree.</p>
           <p className="mu"><b>Trend pullback:</b> the bigger trend is up (or down), price dips back to its 50-period average, and a candle closes back in the trend direction.</p>
@@ -81,11 +103,12 @@ export default function Signals({ access, goPlan }: { access: boolean; goPlan: (
           <p className="mu">Every day the bot backtests each strategy on each pair and timeframe, on data it was not tuned on. A combination must pass the daily rating test (probation) before it may publish, and it is suspended if its live results turn poor. Approved signals publish 07:00-17:00 UTC, max 3 a day, 1 open per pair, pausing around high-impact news. Setups from combinations that have not passed publish in the untested watch lane instead: same hours and news pause, deduped, max 10 a day and 1 open per pair, tracked to outcome so their quality can be judged, never auto-traded. Past results do not promise future ones.</p>
           <h3 className="ml">Approved right now</h3>
           {approved.length === 0 ? <p className="mu">No combination has passed yet, so no signals are being sent.</p> :
-            <table><tbody><tr><th>Pair</th><th>Time</th><th>Strategy</th><th>Wins</th><th>PF</th></tr>
-              {approved.map((s) => <tr key={`${s.symbol}${s.timeframe}${s.strategy}`}><td>{s.symbol}</td><td>{s.timeframe}</td><td>{STRAT[s.strategy] ?? s.strategy}</td><td>{Math.round(s.win_rate * 100)}%</td><td>{s.pf}</td></tr>)}</tbody></table>}
+            <div className="fx-table-wrap"><table><tbody><tr><th>Pair</th><th>Time</th><th>Strategy</th><th>Wins</th><th>PF</th></tr>
+              {approved.map((s) => <tr key={`${s.symbol}${s.timeframe}${s.strategy}`}><td>{s.symbol}</td><td>{s.timeframe}</td><td>{STRAT[s.strategy] ?? s.strategy}</td><td>{Math.round(s.win_rate * 100)}%</td><td>{s.pf}</td></tr>)}</tbody></table></div>}
           {stats[0] && <p className="mu">{approved.length} of {stats.length} combinations approved. Last tested {ago(stats.reduce((m, s) => (s.updated_at > m ? s.updated_at : m), stats[0].updated_at))}.</p>}
+          {Object.keys(gate).length > 0 && <p className="mu">Probation gate: {Object.values(gate).filter((g) => !g.suspended && (g.streak ?? 0) >= 1).length} cleared, {Object.values(gate).filter((g) => g.suspended).length} suspended.</p>}
         </>}
-      </div>
-    </>
+      </section>
+    </div>
   )
 }

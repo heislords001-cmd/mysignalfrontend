@@ -5,7 +5,7 @@ import DailyPlan from './DailyPlan'
 import NewsAlerts from './NewsAlerts'
 import { todayLagos } from './daily'
 import type { DailyPlan as Plan } from './daily'
-import { Icon, Locked, SignalCard, isExpired } from './ui'
+import { Icon, Locked, SignalCard, ago, isExpired } from './ui'
 import type { ScannerState, Signal } from './types'
 import { EquityChart } from './Bot'
 
@@ -81,60 +81,122 @@ export default function Home({ uid, admin, access, goPlan, goResults, goJournal 
   const fresh = visible.filter((s) => !isExpired(s))
   const stale = visible.filter((s) => isExpired(s))
   const untestedCount = sorted.filter((s) => s.approved === false).length
+  const approvedToday = t.filter((s) => s.approved !== false).length
+  const watchToday = t.filter((s) => s.approved === false).length
+  const buyToday = t.filter((s) => s.approved !== false && s.side === 'buy').length
+  const sellToday = t.filter((s) => s.approved !== false && s.side === 'sell').length
+  const receivingWord = mine === undefined ? 'Checking' : mine ? 'Receiving' : 'Not receiving'
   return (
-    <>
+    <div className="fx-stack">
+      <section className={`fx-scanner fx-scanner-${scannerState}`} aria-label="Scanner status">
+        <div className="fx-scanner-top">
+          <span className={`fx-live-dot ${mine && scannerState === 'running' ? 'on' : ''}`} aria-hidden="true" />
+          <span className="fx-scanner-state">{receivingWord}</span>
+          <span className="fx-scanner-session">07:00-17:00 UTC</span>
+        </div>
+        <p className="fx-scanner-sub">
+          {mine === undefined ? 'Checking your signals.' : mine ? 'You are receiving signals.' : 'You are not receiving signals.'}
+          {' '}{scannerLabel.replace('Scanner: ', 'Scanner ')}.
+          {bot?.heartbeat ? ` Last heartbeat ${ago(bot.heartbeat)}.` : ''}
+        </p>
+        <div className="fx-scanner-meta">
+          <span>Approved signals publish Monday to Friday, max 3 a day</span>
+          <span>Watch lane max 10 a day, never auto-traded</span>
+        </div>
+        {mine !== undefined && (
+          <button className={`btn fx-btn-lg fx-scanner-btn ${mine ? 'stop' : 'start'}`} onClick={toggle} disabled={busy || (!mine && !todayOk)}>
+            <Icon n={mine ? 'stop' : 'play'} />{mine ? 'Stop receiving' : 'Start receiving'}
+          </button>
+        )}
+        {!mine && mine !== undefined && !todayOk && <p className="fx-scanner-hint">Set today&apos;s plan below first, then start receiving.</p>}
+        {err && <p className="err">{err}</p>}
+      </section>
+
+      <section className="fx-today" aria-label="Today">
+        <div className="fx-today-head"><h2>Today</h2><span className="mu">approved lane counts first</span></div>
+        <div className="fx-today-strip">
+          <div className="fx-today-cell"><span>Approved</span><b>{approvedToday}</b></div>
+          <div className="fx-today-cell fx-today-watch"><span>Watch</span><b>{watchToday}</b></div>
+          <div className="fx-today-cell fx-today-buy"><span>Buy</span><b>{buyToday}</b></div>
+          <div className="fx-today-cell fx-today-sell"><span>Sell</span><b>{sellToday}</b></div>
+        </div>
+      </section>
+
       <NewsAlerts />
-      {account === null && <AccountSize uid={uid} current={null} onSaved={(n) => setAccount(n)} />}
-      {account && !editing && (
-        <div className="acct-chip">
-          <span>Account <b>${account.toLocaleString('en-US')}</b> · risk {Math.min(todayOk && plan ? plan.risk_pct : 1, 2)}% per trade (${(account * Math.min(todayOk && plan ? plan.risk_pct : 1, 2) / 100).toFixed(2)}){todayOk && plan && plan.risk_pct > 2 ? ' (your saved plan was above the 2% cap, so sizing uses 2%)' : ''}</span>
-          <span style={{ display: 'flex', gap: 6 }}><button className="btn sm" onClick={() => setEditingPlan(!editingPlan)}>{editingPlan ? 'Close plan' : "Edit today's plan"}</button><button className="btn sm" onClick={() => setEditing(true)}>Change</button></span>
-        </div>
-      )}
-      {editing && account && <AccountSize uid={uid} current={account} onSaved={(n) => { setAccount(n); setEditing(false) }} onClose={() => setEditing(false)} />}
-      {account && (!todayOk || editingPlan) && <DailyPlan uid={uid} account={account} initial={todayOk ? plan ?? undefined : undefined} onSaved={(p) => { setPlan(p); setEditingPlan(false) }} />}
-      <div className="card">
-        <div className="row">
-          <div>
-            <b><span className={`dot ${mine ? '' : 'off'}`} />{mine === undefined ? 'Checking your signals' : mine ? 'You: receiving signals' : 'You: not receiving signals'}</b>
-            <div className="mu">{scannerLabel}</div>
-          </div>
-          {mine !== undefined && (
-            <button className={`btn ${mine ? 'stop' : 'start'}`} onClick={toggle} disabled={busy || (!mine && !todayOk)}>
-              <Icon n={mine ? 'stop' : 'play'} />{mine ? 'Stop receiving' : 'Start receiving'}
-            </button>
-          )}
-        </div>
-        {admin && bot && (
-          <div className="ml">
-            <div className="row"><span className="mu">Strategies passed</span><b>{bot.approved ?? '-'} of {bot.combos ?? '-'}</b></div>
-            <div className="row" style={{ marginTop: 6 }}><span className="mu">Signals today</span><b>{t.filter((s) => s.approved !== false).length} approved · {t.filter((s) => s.approved === false).length} watch</b></div>
-            <div className="row" style={{ marginTop: 6 }}><span className="mu">Approved today</span><b>{t.filter((s) => s.approved === true).length} of 3 max</b></div>
-            {Object.keys(gate).length > 0 && <div className="row" style={{ marginTop: 6 }}><span className="mu">Cleared probation / suspended</span><b>{Object.values(gate).filter((g) => !g.suspended && (g.streak ?? 0) >= 1).length} / {Object.values(gate).filter((g) => g.suspended).length}</b></div>}
-            <p className="mu">Approved signals publish 07:00-17:00 UTC only, max 3 a day, 1 open per pair, and pause around high-impact news. Untested watch setups publish under the same hours and news pause, max 10 a day, 1 open per pair, clearly marked and never auto-traded.</p>
+
+      <section className="fx-module" aria-label="Account and risk">
+        <div className="fx-module-head"><h2>Account and risk</h2>{todayOk && plan && <span className="fx-module-tag">Plan set for today</span>}</div>
+        {account === null && <AccountSize uid={uid} current={null} onSaved={(n) => setAccount(n)} />}
+        {account && !editing && (
+          <div className="fx-account">
+            <div className="fx-account-main">
+              <span className="fx-account-label">Account</span>
+              <b className="fx-account-amount">${account.toLocaleString('en-US')}</b>
+              <span className="fx-account-risk">Risk {Math.min(todayOk && plan ? plan.risk_pct : 1, 2)}% per trade, ${(account * Math.min(todayOk && plan ? plan.risk_pct : 1, 2) / 100).toFixed(2)} a trade{todayOk && plan && plan.risk_pct > 2 ? ' (your saved plan was above the 2% cap, so sizing uses 2%)' : ''}</span>
+              {todayOk && plan && <span className="fx-account-risk">Lot cap today: {plan.lot} lots</span>}
+            </div>
+            <div className="fx-account-actions">
+              <button className="btn sm" onClick={() => setEditingPlan(!editingPlan)}>{editingPlan ? 'Close plan' : "Edit today's plan"}</button>
+              <button className="btn sm" onClick={() => setEditing(true)}>Change account</button>
+            </div>
           </div>
         )}
-        {bot?.last_error && admin && <p className="err">Last error: {bot.last_error}</p>}
-        {err && <p className="err">{err}</p>}
-      </div>
-      <div className="stats">
-        <div className="stat"><span className="mu">Approved today</span><b>{t.filter((s) => s.approved !== false).length}</b></div>
-        <div className="stat"><span className="mu">Buy</span><b>{t.filter((s) => s.approved !== false && s.side === 'buy').length}</b></div>
-        <div className="stat"><span className="mu">Sell</span><b>{t.filter((s) => s.approved !== false && s.side === 'sell').length}</b></div>
-      </div>
+        {editing && account && <AccountSize uid={uid} current={account} onSaved={(n) => { setAccount(n); setEditing(false) }} onClose={() => setEditing(false)} />}
+        {account && (!todayOk || editingPlan) && <DailyPlan uid={uid} account={account} initial={todayOk ? plan ?? undefined : undefined} onSaved={(p) => { setPlan(p); setEditingPlan(false) }} />}
+        {account === undefined && <p className="mu">Loading your account.</p>}
+      </section>
+
+      {admin && bot && (
+        <section className="fx-module fx-gate" aria-label="Signal gate">
+          <div className="fx-module-head"><h2>Signal gate</h2><span className="fx-module-tag">Admin</span></div>
+          <div className="fx-ledger">
+            <div className="fx-ledger-row"><span>Strategies passed</span><b>{bot.approved ?? '-'} of {bot.combos ?? '-'}</b></div>
+            <div className="fx-ledger-row"><span>Signals today</span><b>{approvedToday} approved · {watchToday} watch</b></div>
+            <div className="fx-ledger-row"><span>Approved today</span><b>{t.filter((s) => s.approved === true).length} of 3 max</b></div>
+            {Object.keys(gate).length > 0 && <div className="fx-ledger-row"><span>Cleared probation / suspended</span><b>{Object.values(gate).filter((g) => !g.suspended && (g.streak ?? 0) >= 1).length} / {Object.values(gate).filter((g) => g.suspended).length}</b></div>}
+          </div>
+          <p className="mu">Approved signals publish 07:00-17:00 UTC only, max 3 a day, 1 open per pair, and pause around high-impact news. Untested watch setups publish under the same hours and news pause, max 10 a day, 1 open per pair, clearly marked and never auto-traded.</p>
+          {bot.last_error && <p className="err">Last error: {bot.last_error}</p>}
+        </section>
+      )}
+
       {bot?.running && <EquityChart uid={uid} />}
-      <div className="seg-row"><button className="seg" onClick={goResults}>Results</button><button className="seg" onClick={goJournal}>Journal</button></div>
-      <div className="card"><h2>Latest signals</h2>
-        {sigs.length === 0 && <p className="mu">No signals yet. They appear when an approved strategy finds a setup.</p>}
-        {mine && !todayOk && <p className="mu">Enter today's lot size and risk above to see your signals.</p>}
-        {mine && todayOk && <div className="seg-row"><button className={`seg ${!homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(false)}>All pairs</button><button className={`seg ${homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(true)}>Gold only</button><button className={`seg ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested watch' : `Show untested watch (${untestedCount})`}</button></div>}
+
+      <nav className="fx-quick" aria-label="Quick actions">
+        <button className="fx-quick-row" onClick={goResults}><span><b>Results</b><small>Live, open and closed signals with outcomes</small></span><span className="fx-chev" aria-hidden="true">›</span></button>
+        <button className="fx-quick-row" onClick={goJournal}><span><b>Journal</b><small>Lessons and practice in Profile</small></span><span className="fx-chev" aria-hidden="true">›</span></button>
+      </nav>
+
+      <section className="fx-feed" aria-label="Latest signals">
+        <div className="fx-feed-head">
+          <h2>Latest signals</h2>
+          <span className="mu">{fresh.length} fresh</span>
+        </div>
+        {sigs.length === 0 && (
+          <div className="fx-empty">
+            <b>No signals yet</b>
+            <p>They appear here when an approved strategy finds a setup in session hours.</p>
+          </div>
+        )}
+        {mine && !todayOk && sigs.length > 0 && <p className="mu">Enter today&apos;s lot size and risk above to see your signals.</p>}
+        {mine && todayOk && <div className="seg-row fx-feed-filters"><button className={`seg ${!homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(false)}>All pairs</button><button className={`seg ${homeGoldOnly ? 'on' : ''}`} onClick={() => setHomeGoldOnly(true)}>Gold only</button><button className={`seg ${showUntested ? 'on' : ''}`} onClick={() => setShowUntested(!showUntested)}>{showUntested ? 'Hide untested watch' : `Show untested watch (${untestedCount})`}</button></div>}
         {mine && todayOk && !showUntested && <p className="mu">Only approved signals are shown. {untestedCount} untested watch signal{untestedCount === 1 ? '' : 's'} hidden. Watch means not approved, do not auto-trade.</p>}
         {mine && todayOk ? <>
-          {fresh.length === 0 && <p className="mu">No fresh tested signals right now.</p>}
+          {fresh.length === 0 && sigs.length > 0 && (
+            <div className="fx-empty">
+              <b>No fresh tested signals right now</b>
+              <p>The scanner is watching. The next approved setup in session hours lands here first.</p>
+            </div>
+          )}
           <div className="cards">{fresh.slice(0, 8).map((s) => <SignalCard key={s.id} s={s} account={account ?? undefined} plan={plan ?? undefined} />)}</div>
-          {stale.length > 0 && <><h3 style={{ marginTop: 14 }}>Expired</h3><div className="cards">{stale.slice(0, 8).map((s) => <SignalCard key={s.id} s={s} account={account ?? undefined} plan={plan ?? undefined} />)}</div></>}
-        </> : !mine ? <p className="mu">Signals are off for your account. Press Start receiving to get them.</p> : null}
-      </div>
-    </>
+          {stale.length > 0 && <><h3 className="fx-feed-sub">Expired</h3><div className="cards">{stale.slice(0, 8).map((s) => <SignalCard key={s.id} s={s} account={account ?? undefined} plan={plan ?? undefined} />)}</div></>}
+        </> : !mine && sigs.length > 0 ? (
+          <div className="fx-empty">
+            <b>Signals are off for your account</b>
+            <p>Press Start receiving at the top to get them.</p>
+          </div>
+        ) : null}
+      </section>
+    </div>
   )
 }

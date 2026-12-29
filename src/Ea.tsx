@@ -30,22 +30,29 @@ export default function Ea() {
     setPassword(''); setMsg(j.note ?? 'Saved.'); load()
   }
   return (
-    <div>
-      <div className="card">
-        <h3>Your MT5 demo account</h3>
+    <div className="fx-stack">
+      <div className="fx-page-head">
+        <div>
+          <h1>EA</h1>
+          <p className="mu fx-page-sub">The expert advisor runs in MT5 on the VPS and trades your demo account.</p>
+        </div>
+        {acct && <span className="fx-module-tag">{acct.status}</span>}
+      </div>
+      <section className="fx-module">
+        <div className="fx-module-head"><h2>Your MT5 demo account</h2></div>
         <p className="mu">Enter your demo login. The password is stored encrypted and the VPS uses it to log in. It is never shown again.</p>
         {acct && <p className="mu"><b>Saved:</b> login {acct.login} on {acct.server} · status: {acct.status}{acct.note ? ` · ${acct.note}` : ''}</p>}
-        <input placeholder="MT5 login (numbers)" value={login} onChange={(e) => setLogin(e.target.value)} className="input" />
-        <input placeholder="Broker server, e.g. ExampleBroker-Demo" value={server} onChange={(e) => setServer(e.target.value)} className="input" />
-        <input type="password" placeholder="MT5 password" value={password} onChange={(e) => setPassword(e.target.value)} className="input" />
-        <button className="btn" onClick={save} disabled={busy || !login || !server || !password}>{busy ? 'Saving...' : 'Save MT5 account'}</button>
+        <label className="f">MT5 login<input placeholder="MT5 login (numbers)" inputMode="numeric" value={login} onChange={(e) => setLogin(e.target.value)} className="input" /></label>
+        <label className="f">Broker server<input placeholder="Broker server, e.g. ExampleBroker-Demo" value={server} onChange={(e) => setServer(e.target.value)} className="input" /></label>
+        <label className="f">MT5 password<input type="password" placeholder="MT5 password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className="input" /></label>
+        <button className="btn p fx-btn-lg fx-plan-btn" onClick={save} disabled={busy || !login || !server || !password}>{busy ? 'Saving...' : 'Save MT5 account'}</button>
         {msg && <p className="mu" style={{ marginTop: 8 }}>{msg}</p>}
-      </div>
-      <div className="card">
-        <h3>Expert Advisor</h3>
+      </section>
+      <section className="fx-module">
+        <div className="fx-module-head"><h2>Expert Advisor download</h2></div>
         <p className="mu">The EA runs inside MT5 on the VPS. Download it here if you want to run it yourself.</p>
-        <a className="btn" href="/downloads/FXDesk_Strategies.mq5" download>Download the EA (.mq5)</a>
-      </div>
+        <a className="btn fx-btn-lg" href="/downloads/FXDesk_Strategies.mq5" download>Download the EA (.mq5)</a>
+      </section>
     </div>
   )
 }

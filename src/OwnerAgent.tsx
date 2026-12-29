@@ -40,7 +40,7 @@ export default function OwnerAgent() {
   return (
     <div className="card">
       <div className="row">
-        <h3 style={{ margin: 0 }}>Owner agent — instant</h3>
+        <h3 style={{ margin: 0 }}>Owner agent, instant</h3>
         {msgs.length > 0 && <button className="btn sm" onClick={() => { setMsgs([]); setError('') }} disabled={busy}>Clear</button>}
       </div>
       <p className="mu">Ask anything trading or FX Desk, answer comes now. It cannot trade or change the site; for real work use the command box below. Only you can see this.</p>

@@ -43,7 +43,7 @@ export default function NewsAlerts() {
     const upcoming = events.filter((e) => new Date(e.time).getTime() > now).slice(0, 5)
     const recent = events.filter((e) => e.currency === 'USD' && e.impact === 'High' && new Date(e.time).getTime() <= now).slice(-3).reverse()
     return (
-      <div className="card news-card">
+      <div className="fx-module news-card fx-newsalerts">
         <h3>Economic calendar</h3>
         {!loaded && <p className="mu" style={{ marginTop: 6 }}>Loading the calendar...</p>}
         {loaded && upcoming.length === 0 && (
@@ -84,7 +84,7 @@ export default function NewsAlerts() {
   }
   const askPermission = () => { if ('Notification' in window) Notification.requestPermission() }
   return (
-    <div className="card news-card">
+    <div className="fx-module news-card fx-newsalerts">
       <div className="row"><h3 style={{ margin: 0 }}>{next.title}</h3><span className="chip">USD · High</span></div>
       <div className="countdown">{live ? `Released ${fmt(diff)} ago` : `Releases in ${fmt(diff)}`}</div>
       <div className="mu">{new Date(next.time).toLocaleString('en-US', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })} Lagos time</div>

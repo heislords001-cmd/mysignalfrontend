@@ -83,10 +83,10 @@ export default function OwnerCommand() {
   }
 
   return (
-    <>
+    <div className="fx-stack fx-owner">
       <OwnerAgent />
       <div className="card">
-        <h3>Agent 44 — owner commands</h3>
+        <h3>Agent 44 owner commands</h3>
         <p className="mu">Tell Agent 44 what to do on FX Desk, or attach a chart and he returns a signal. It queues for him; he picks it up, does the work, and his answer shows here under your command. Only you can see this tab.</p>
         <textarea
           className="owner-input"
@@ -151,6 +151,6 @@ export default function OwnerCommand() {
           </div>
         ))}
       </div>
-    </>
+    </div>
   )
 }

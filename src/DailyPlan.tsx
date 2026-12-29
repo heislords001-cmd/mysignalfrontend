@@ -26,7 +26,7 @@ export default function DailyPlan({ uid, account, onSaved, initial }: { uid: str
     onSaved({ date: day, lot: row.lot, risk_pct: risk })
   }
   return (
-    <div className="card">
+    <div className="fx-submodule">
       <h3>Today's plan</h3>
       <p className="mu">Before you receive signals today, state the lot size you will use and the risk per trade. This is set again every day.</p>
       <label className="mu" style={{ display: 'block', marginTop: 10 }}>Lot size</label>

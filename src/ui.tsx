@@ -36,7 +36,7 @@ const left = (iso: string) => {
 }
 export function Locked({ go, title = 'Signals need an active plan', text = 'Get access to see live signals as they appear.', cta = 'Get access' }: { go: () => void; title?: string; text?: string; cta?: string }) {
   return (
-    <div className="card lock"><Icon n="lock" /><h3 style={{ margin: '8px 0' }}>{title}</h3>
+    <div className="card lock fx-lock"><span className="fx-lock-icon"><Icon n="lock" /></span><h3>{title}</h3>
       <p className="mu">{text}</p><button className="btn p" onClick={go}>{cta}</button></div>
   )
 }
@@ -100,38 +100,53 @@ export function SignalCard({ s, account, plan }: { s: Signal; account?: number; 
   const winMs = s.expires_at && s.created_at ? new Date(s.expires_at).getTime() - new Date(s.created_at).getTime() : 0
   const winTxt = winMs > 0 ? `valid ${fmt(winMs)}` : ''
   const leftTxt = s.expires_at ? (live ? `valid for ${left(s.expires_at)} more` : 'validity ended') : ''
-  const meta = [s.timeframe, hold, strat, winTxt].filter(Boolean).join(' · ')
+  const meta = [strat, hold, winTxt].filter(Boolean).join(' · ')
   const backtest = s.win_rate != null && s.pf != null ? `${Math.round(s.win_rate * 100)}% wins · PF ${s.pf} · ${s.bt_trades} trades` : ''
+  const levels: { k: string; label: string; price: number | string; rr: number | null }[] = [
+    { k: 'entry', label: 'Entry', price: s.entry, rr: null },
+    { k: 'sl', label: 'Stop loss', price: sl ?? '-', rr: null },
+    ...(tp1 != null ? [{ k: 'tp', label: 'Take profit 1', price: tp1, rr: rr1 }] : []),
+    ...(s.tp2 != null ? [{ k: 'tp', label: 'Take profit 2', price: s.tp2, rr: rr2 }] : []),
+  ]
   return (
-    <div className={`scard ${s.side}`} style={expired ? { opacity: 0.55 } : undefined}>
-      <div className="top">
-        <span className="sym">{s.symbol}</span>
-        <span className={`badge ${s.side}`}>{s.side}</span>
-        <span className={`badge ${status.c}`}>{status.c === 'live' && <span className="dot2" />}{status.t}</span>
-        {s.approved === false ? <span className="badge test">Untested watch</span> : s.approved === true ? <span className="badge live">Passed test</span> : null}
-        <span className="right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {s.outcome && <span className={r >= 0 ? 'ok' : 'neg'} style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>{r >= 0 ? '+' : ''}{r.toFixed(1)}R</span>}
-          <CopyButton text={signalText(s)} />
-        </span>
+    <article className={`scard fx-scard ${s.side}${s.approved === false ? ' fx-watch' : ''}`} style={expired ? { opacity: 0.55 } : undefined}>
+      <span className="fx-rail" aria-hidden="true" />
+      <div className="fx-scard-body">
+        <div className="fx-scard-head">
+          <span className="sym">{s.symbol}</span>
+          {s.timeframe && <span className="fx-tf">{s.timeframe}</span>}
+          <span className={`badge ${s.side}`}>{s.side}</span>
+          <span className={`badge ${status.c}`}>{status.c === 'live' && <span className="dot2" />}{status.t}</span>
+          <span className="fx-scard-right">
+            {s.outcome && <span className={`fx-result ${r >= 0 ? 'ok' : 'neg'}`}>{r >= 0 ? '+' : ''}{r.toFixed(1)}R</span>}
+            <CopyButton text={signalText(s)} />
+          </span>
+        </div>
+        <div className="fx-scard-sub">
+          {s.approved === false ? <span className="badge test">Untested watch</span> : s.approved === true ? <span className="badge live">Passed test</span> : null}
+          {meta && <span className="meta">{meta}</span>}
+        </div>
+        <div className="fx-ladder fx-ladder-card">
+          {levels.map((l) => (
+            <div className={`fx-rung fx-rung-${l.k}`} key={l.label}>
+              <span className="fx-rung-label">{l.label}</span>
+              <span className="fx-rung-leader" aria-hidden="true" />
+              {l.rr != null && <span className="fx-rung-rr">{l.rr.toFixed(2)}R</span>}
+              <span className="fx-rung-price">{l.price}</span>
+            </div>
+          ))}
+        </div>
+        {s.approved === false && <div className="fx-watch-note">Untested watch: not approved, do not auto-trade. For watching and measuring only.</div>}
+        {account != null && !s.outcome && <SizeLine s={s} account={account} riskPct={plan ? plan.risk_pct / 100 : undefined} capLot={plan?.lot} />}
+        {s.risk_warning && <div className="warn">Warning: {s.risk_warning}</div>}
+        {s.agreement && <div className="meta">Timeframes: {s.agreement}</div>}
+        {s.ai_note && <div className="note">{s.ai_note}</div>}
+        <div className="fx-validity">
+          <span>{[leftTxt, backtest].filter(Boolean).join(' · ') || 'Validity not set'}</span>
+          <span>{watTime(s.created_at)} · {ago(s.created_at)}</span>
+        </div>
       </div>
-      {meta && <div className="meta">{meta}</div>}
-      <div className="pills tight">
-        <div className="pill entry"><span className="pl">ENTRY</span><span className="pv">{s.entry}</span></div>
-        <div className="pill sl"><span className="pl">STOP</span><span className="pv">{sl ?? '-'}</span></div>
-        {tp1 != null && <div className="pill tp"><span className="pl">TP1</span><span className="pv">{tp1}</span></div>}
-        {s.tp2 != null && <div className="pill tp"><span className="pl">TP2</span><span className="pv">{s.tp2}</span></div>}
-      </div>
-      {(rr1 != null || rr2 != null) && <div className="meta">Reward to risk: {rr1 != null ? `TP1 ${rr1.toFixed(2)}R` : ''}{rr1 != null && rr2 != null ? ' · ' : ''}{rr2 != null ? `TP2 ${rr2.toFixed(2)}R` : ''}</div>}
-      {account != null && !s.outcome && <SizeLine s={s} account={account} riskPct={plan ? plan.risk_pct / 100 : undefined} capLot={plan?.lot} />}
-      {s.approved === false && <div className="warn">Untested watch - not approved, do not auto-trade. For watching and measuring only.</div>}
-      {s.risk_warning && <div className="warn">⚠ {s.risk_warning}</div>}
-      {s.agreement && <div className="meta">Timeframes: {s.agreement}</div>}
-      {s.ai_note && <div className="note">{s.ai_note}</div>}
-      <div className="foot2">
-        <span>{[leftTxt, backtest].filter(Boolean).join(' · ')}</span>
-        <span>{watTime(s.created_at)} · {ago(s.created_at)}</span>
-      </div>
-    </div>
+    </article>
   )
 }
 
