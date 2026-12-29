@@ -826,3 +826,64 @@ label.f .input{margin:0}
 @media (prefers-reduced-motion:reduce){.fx-watch-toggle{transition:none}.fx-watch-toggle:active{transform:none}}
 
 .fx-auth{margin-left:16px;margin-right:16px}
+
+/* ============================================================
+   FX Desk colour 2026-12-29: Direction 3 Monochrome (owner lock)
+   Black/white material, green/red mean buy/sell only.
+   Structure untouched. Bottom tab bar untouched: no tab
+   selectors in this section, App.tsx unchanged.
+   ============================================================ */
+:root,:root[data-theme="dark"]{
+  --bg:#000000;--sf:#111111;--rs:#1c1c1c;--ln:#2a2a2a;
+  --tx:#f5f5f5;--mu:#a3a3a3;
+  --ac:#ffffff;--on-ac:#000000;
+  --buy:#3ecf7e;--sell:#ff6b7e;
+  --buy-solid:#3ecf7e;--on-buy:#04170c;
+  --sell-solid:#ff6b7e;--on-sell:#1a0508;
+  --buy-bg:#0d2417;--sell-bg:#2b1114;
+  --brown:#f5f5f5;--brown-bg:#1c1c1c;
+  --fx-ink:#111111;--fx-ink-tx:#f5f5f5;--fx-ink-mu:#a3a3a3;
+  --fx-brass:#f5f5f5;--fx-ink-ln:rgba(245,245,245,.18);
+}
+:root[data-theme="light"]{
+  --bg:#ffffff;--sf:#ffffff;--rs:#f5f5f5;--ln:#d9d9d9;
+  --tx:#0a0a0a;--mu:#5c5c5c;
+  --ac:#0a0a0a;--on-ac:#ffffff;
+  --buy:#0b7a43;--sell:#c81e3a;
+  --buy-solid:#0b7a43;--on-buy:#ffffff;
+  --sell-solid:#c81e3a;--on-sell:#ffffff;
+  --buy-bg:#e6f4ec;--sell-bg:#fdeef1;
+  --brown:#0a0a0a;--brown-bg:#f0f0f0;
+  --fx-ink:#0a0a0a;--fx-ink-tx:#f5f5f5;--fx-ink-mu:#a3a3a3;
+  --fx-brass:#f5f5f5;--fx-ink-ln:rgba(245,245,245,.18);
+}
+a{color:inherit}
+/* tighter radius, editorial */
+.card,.collapse,.fx-module,.fx-scanner,.fx-auth,.fx-anatomy,.fx-board,.fx-plan,.fx-compare,.fx-today-strip,.fx-identity,.fx-drop,.fx-empty,.fx-closing{border-radius:12px}
+.scard,.stat,.acct-chip{border-radius:10px}
+.btn{border-radius:10px}
+.verdict{border-radius:12px}
+/* neutralise every non buy/sell colour role */
+.verdict.wait .v-dir{color:var(--tx)}
+.fx-watch-note{background:var(--rs);color:var(--tx);border:1px solid var(--ln)}
+.fx-today-watch b{color:var(--tx)}
+.fx-lane-instant b{color:var(--tx)}
+.fx-board-gold{color:var(--mu);border-color:var(--ln)}
+.pill.entry{border-color:var(--ln)} .pill.entry .pv{color:var(--tx)}
+.fx-rung-entry .fx-rung-price{color:var(--tx)}
+.badge.test{background:var(--rs);color:var(--mu)}
+.tile,.drop-icon,.fx-lock-icon{background:var(--rs);color:var(--tx)}
+.tg{color:var(--mu);border-color:var(--ln)}
+.step{color:var(--mu)}
+.countdown,:root[data-theme="dark"] .countdown,:root[data-theme="light"] .countdown{color:var(--tx);text-shadow:none}
+.news-dot.med{background:var(--mu)}
+.fx-scanner-hint{color:var(--tx)}
+.fx-watch-toggle{color:var(--tx);border-color:var(--mu)}
+.fx-watch-toggle.on{background:var(--rs)}
+.fx-action-deep{border-color:var(--tx);color:var(--tx)}
+.fx-chip-watch.on{background:var(--rs);border-color:var(--tx);color:var(--tx)}
+.fx-plan-row-auto{background:var(--sf);border-color:var(--tx)}
+.fx-plan-auto{border-color:var(--tx)}
+.card.feat{border-color:var(--tx)}
+.btn.brown{background:var(--rs);border-color:var(--ln);color:var(--tx)}
+.fx-read-row.is-waiting .fx-tl-node{border-color:var(--tx);background:var(--tx)}
